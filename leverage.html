@@ -1120,6 +1120,8 @@ async function calcPolicy() {
     document.getElementById('policy-thead').innerHTML = '';
     document.getElementById('policy-table').innerHTML = '';
     document.getElementById('policy-download-btn').style.display = 'none';
+    const currencyBtn = document.getElementById('policy-currency-btn');
+    if (currencyBtn) currencyBtn.style.display = 'none';
     resultsEl.classList.add('show');
     resultsEl.scrollIntoView({behavior:'smooth'});
     if (typeof renderSummary === 'function') renderSummary();
