@@ -138,6 +138,7 @@
     border-radius: 999px; margin-right: 4px; white-space: nowrap;
   }
   .row-tag.grace { background: #fff3e0; color: #c77700; }
+  .row-tag.interest-only { background: #eef6ff; color: #0071e3; }
   .row-tag.covered { background: #e3fcef; color: #0a8a4c; }
   .row-tag.exceed { background: #e3fcef; color: #0a8a4c; }
   .row-tag.payoff { background: #eef6ff; color: #0071e3; cursor: pointer; user-select: none; transition: background .12s; }
@@ -254,7 +255,7 @@
             <input type="number" id="loanGrace" value="2" step="1">
             <span class="unit">年</span>
           </div>
-          <div class="field-hint">0 = 無寬限期，只繳利息</div>
+          <div class="field-hint">0 = 無寬限期；等於還款年期 = 全期只繳息的「理財型房貸」</div>
         </div>
       </div>
     </div>
@@ -263,6 +264,7 @@
 
     <div class="results card" id="mortgage-results" style="margin-top:1.25rem;">
       <h2>房貸試算結果（年度摘要）</h2>
+      <div class="cashflow-note" id="mortgage-type-note" style="display:none;"></div>
       <div class="metric-grid" id="mortgage-metrics"></div>
       <div style="max-height:420px; overflow-y:auto;">
       <table>
@@ -437,6 +439,7 @@
       <div class="hint" id="summary-hint">請先完成「房貸試算」與「保單試算」兩個分頁的試算，這裡才會顯示結果。</div>
       <div id="summary-content" style="display:none;">
         <div class="cashflow-note" id="summary-fx-note"></div>
+        <div class="cashflow-note" id="summary-interest-only-note" style="display:none;"></div>
         <div class="metric-grid-4" id="summary-metrics"></div>
         <div style="max-height:420px; overflow-y:auto;">
         <table class="tbl-summary">
@@ -444,7 +447,7 @@
           <tbody id="summary-table"></tbody>
         </table>
         </div>
-        <div style="font-size:14px; font-weight:700; color:#1d1d1f; margin:22px 0 10px;">📌 繳完房貸後，持續現金流總覽</div>
+        <div style="font-size:14px; font-weight:700; color:#1d1d1f; margin:22px 0 10px;" id="summary-noPayoff-title">📌 繳完房貸後，持續現金流總覽</div>
         <div class="metric-grid" id="summary-noPayoff"></div>
       </div>
     </div>
@@ -487,6 +490,8 @@ let mortgageSchedule = null;
 let mortgageGraceMonthly = 0;   // 寬限期月付（只繳息），供「配息基金」分頁計算現金流共用
 let mortgageAmortMonthly = 0;   // 攤還期月付（本息），供「配息基金」分頁計算現金流共用
 let mortgageGraceYears = 0;     // 寬限期年數，供「配息基金」分頁判斷寬限標籤共用
+let mortgageYears = 0;          // 還款年期，供判斷是否「寬限期＝還款年期」共用
+let mortgageIsInterestOnly = false; // 是否為「理財型房貸」（寬限期＝還款年期，全期只繳息不攤還本金），供後續分頁共用
 
 function computeAgeFromBirthdate(val) {
   if (!val) return null;
@@ -540,6 +545,9 @@ function calcMortgage() {
   const monthlyPaymentAmort = amortMonths > 0
     ? (r > 0 ? balance * r / (1 - Math.pow(1 + r, -amortMonths)) : balance / amortMonths)
     : 0;
+  // 寬限期＝還款年期時，全期只繳息、不攤還本金，屬於銀行常見的「理財型房貸」（循環動用型房貸額度也多採此計息方式）。
+  // 到期時原借款本金整筆到期，需一次清償、轉貸或續約，並非真正「清償完畢」，後續配息基金／資產負債表都要依此調整文字與現金流。
+  const isInterestOnlyLifetime = grace > 0 && grace === years;
 
   const schedule = [];
   let totalInterest = 0, totalPrincipalPaid = 0;
@@ -564,6 +572,8 @@ function calcMortgage() {
   mortgageGraceMonthly = principal * r;
   mortgageAmortMonthly = monthlyPaymentAmort;
   mortgageGraceYears = grace;
+  mortgageYears = years;
+  mortgageIsInterestOnly = isInterestOnlyLifetime;
 
   const tbody = document.getElementById('mortgage-table');
   tbody.innerHTML = '';
@@ -571,12 +581,29 @@ function calcMortgage() {
     tbody.innerHTML += `<tr><td>第 ${row.year} 年</td><td>${fmt(row.startBal)}</td><td>${fmt(row.yearInterest)}</td><td>${fmt(row.yearPrincipal)}</td><td>${fmt(row.endBal)}</td></tr>`;
   });
 
-  const graceMonthlyDisplay = grace > 0 ? `TWD ${fmt(principal*r)}` : '無寬限期';
-  document.getElementById('mortgage-metrics').innerHTML = `
-    <div class="metric"><div class="m-label">🏦 寬限期月付（只繳息）</div><div class="m-val">${graceMonthlyDisplay}</div></div>
-    <div class="metric"><div class="m-label">📅 攤還期月付（本息）</div><div class="m-val">TWD ${fmt(monthlyPaymentAmort)}</div></div>
-    <div class="metric"><div class="m-label">💰 總繳利息</div><div class="m-val">TWD ${fmt(totalInterest)}</div></div>
-  `;
+  const typeNoteEl = document.getElementById('mortgage-type-note');
+  if (isInterestOnlyLifetime) {
+    typeNoteEl.style.display = 'block';
+    typeNoteEl.innerHTML = `⚠️ 偵測為「理財型房貸」（寬限期＝還款年期 ${years} 年）：全期只繳息、不攤還本金。第 ${years} 年到期時，原借款本金 TWD ${fmt(principal)} 整筆到期，需一次清償、轉貸或續約，並非一般房貸「繳完即清償」。`;
+  } else {
+    typeNoteEl.style.display = 'none';
+    typeNoteEl.innerHTML = '';
+  }
+
+  if (isInterestOnlyLifetime) {
+    document.getElementById('mortgage-metrics').innerHTML = `
+      <div class="metric"><div class="m-label">🏦 月付金額（只繳息）</div><div class="m-val">TWD ${fmt(principal*r)}</div></div>
+      <div class="metric"><div class="m-label">💰 總繳利息（${years} 年）</div><div class="m-val">TWD ${fmt(totalInterest)}</div></div>
+      <div class="metric"><div class="m-label">📌 到期應付本金</div><div class="m-val">TWD ${fmt(principal)}</div></div>
+    `;
+  } else {
+    const graceMonthlyDisplay = grace > 0 ? `TWD ${fmt(principal*r)}` : '無寬限期';
+    document.getElementById('mortgage-metrics').innerHTML = `
+      <div class="metric"><div class="m-label">🏦 寬限期月付（只繳息）</div><div class="m-val">${graceMonthlyDisplay}</div></div>
+      <div class="metric"><div class="m-label">📅 攤還期月付（本息）</div><div class="m-val">TWD ${fmt(monthlyPaymentAmort)}</div></div>
+      <div class="metric"><div class="m-label">💰 總繳利息</div><div class="m-val">TWD ${fmt(totalInterest)}</div></div>
+    `;
+  }
 
   document.getElementById('mortgage-results').classList.add('show');
   document.getElementById('mortgage-results').scrollIntoView({behavior:'smooth'});
@@ -683,11 +710,14 @@ function renderFundCashflow() {
   const distVal = parseFloat(document.getElementById('fundDist').value) || 0;
 
   const hasGrace = mortgageGraceYears > 0;
+  const isInterestOnly = mortgageIsInterestOnly;
   document.getElementById('fund-metrics').innerHTML = `
     <div class="metric"><div class="m-label">💵 實際入帳</div><div class="m-val">${fmt(fundResult.eff)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">元（手續費已扣）</div></div>
     <div class="metric"><div class="m-label">📦 可得單位數</div><div class="m-val">${fmt(fundResult.units,2)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">淨值 ${navVal}．匯率 ${fxVal}</div></div>
     <div class="metric"><div class="m-label">💰 月配息</div><div class="m-val">${fmt(monthlyTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">元/月</div></div>
-    ${hasGrace ? `
+    ${isInterestOnly ? `
+    <div class="metric"><div class="m-label">💰 月現金流（只繳息）</div><div class="m-val" style="color:${cashflowGrace>=0?'#1a8a3c':'#d0392b'};">${cashflowGrace>=0?'+':''}${fmt(cashflowGrace)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息－月息 ${fmt(graceMonthly)}（理財型房貸，全期固定）</div></div>
+    ` : hasGrace ? `
     <div class="metric"><div class="m-label">🏦 寬限期月現金流</div><div class="m-val" style="color:${cashflowGrace>=0?'#1a8a3c':'#d0392b'};">${cashflowGrace>=0?'+':''}${fmt(cashflowGrace)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息－月息 ${fmt(graceMonthly)}</div></div>
     <div class="metric"><div class="m-label">📅 寬限後月現金流</div><div class="m-val" style="color:${cashflowAmort>=0?'#1a8a3c':'#d0392b'};">${cashflowAmort>=0?'+':''}${fmt(cashflowAmort)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息－月付 ${fmt(amortMonthly)}</div></div>
     ` : `
@@ -695,8 +725,9 @@ function renderFundCashflow() {
     `}
   `;
 
-  document.getElementById('fund-summary').textContent =
-    `配息以每單位 ${distVal} USD/月、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月還款。配息非保證，實際依市場波動，僅供規劃參考。`;
+  document.getElementById('fund-summary').textContent = isInterestOnly
+    ? `配息以每單位 ${distVal} USD/月、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月息。本試算為「理財型房貸」，全期只繳息、不攤還本金，月現金流在整個貸款期間維持固定（到期本金整筆到期）。配息非保證，實際依市場波動，僅供規劃參考。`
+    : `配息以每單位 ${distVal} USD/月、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月還款。配息非保證，實際依市場波動，僅供規劃參考。`;
 
   const birthVal = document.getElementById('loanBirthdate').value;
   const baseAge = computeAgeFromBirthdate(birthVal);
@@ -709,7 +740,7 @@ function renderFundCashflow() {
     const cashflow = monthlyTwd - payment;
     const yearCashflow = cashflow * 12;
     const age = baseAge !== null ? baseAge + (row.year - 1) : null;
-    const tags = (isGrace ? '<span class="row-tag grace">寬限</span>' : '') +
+    const tags = (isGrace ? (isInterestOnly ? '<span class="row-tag interest-only">只繳息</span>' : '<span class="row-tag grace">寬限</span>') : '') +
       (cashflow >= 0 ? '<span class="row-tag covered">配息覆蓋</span>' : '');
     tbody.innerHTML += `<tr>
       <td>第 ${row.year} 年 ${tags}</td>
@@ -751,9 +782,21 @@ function renderSummary() {
   const rate = policyTableRate;
   const birthVal = document.getElementById('loanBirthdate').value;
   const baseAge = computeAgeFromBirthdate(birthVal);
+  const isInterestOnlyLifetime = mortgageIsInterestOnly;
 
   document.getElementById('summary-fx-note').textContent =
     `保單數值以假設匯率 1 USD ≈ ${fmt(rate,2)} TWD 換算成台幣進行比較，實際金額以匯率波動為準。`;
+
+  const interestOnlyNoteEl = document.getElementById('summary-interest-only-note');
+  if (interestOnlyNoteEl) {
+    if (isInterestOnlyLifetime) {
+      interestOnlyNoteEl.style.display = 'block';
+      interestOnlyNoteEl.textContent = `⚠️ 本試算為「理財型房貸」（寬限期＝還款年期）：全期只繳息、不攤還本金，表中「房貸餘額」維持原始本金不變；到期（第 ${mortgageSchedule[mortgageSchedule.length-1].year} 年）時原借款本金整筆到期，需另行清償、轉貸或續約，並非清償完畢。`;
+    } else {
+      interestOnlyNoteEl.style.display = 'none';
+      interestOnlyNoteEl.textContent = '';
+    }
+  }
 
   // PF55~65 這類退休規劃（RET）商品，保單本身從約定領取年齡起每年會給付生存保險金，
   // 跟是否用保單解約／借款清償房貸無關，固定每年都領得到，所以另外算出來，不併入「貸款與現價差額」。
@@ -842,7 +885,11 @@ function renderSummary() {
 
   const lastRow = mortgageSchedule[mortgageSchedule.length - 1];
   const lastAge = baseAge !== null ? baseAge + (lastRow.year - 1) : null;
+  const payoffMetricLabel = isInterestOnlyLifetime ? '🏦 房貸到期年' : '🏦 房貸清償年';
   const payoffLabel = `第 ${lastRow.year} 年`;
+  const payoffSub = isInterestOnlyLifetime
+    ? `尚欠本金 TWD ${fmt(lastRow.endBal)}`
+    : (lastAge !== null ? `借款人 ${lastAge} 歲` : '—');
 
   const exceedLabel = exceedYear !== null ? `第 ${exceedYear} 年` : '期間內未超越';
   const exceedSub = exceedYear !== null && baseAge !== null ? `借款人 ${baseAge + exceedYear - 1} 歲` : '';
@@ -854,15 +901,23 @@ function renderSummary() {
   const policyBreakEvenLabel = breakEvenPolicyRow ? `第 ${Math.round(breakEvenPolicyRow.policy_year)} 年` : '期間內未回本';
 
   document.getElementById('summary-metrics').innerHTML = `
-    <div class="metric"><div class="m-label">🏦 房貸清償年</div><div class="m-val" style="font-size:18px;">${payoffLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">借款人 ${lastAge !== null ? lastAge + ' 歲' : '—'}</div></div>
+    <div class="metric"><div class="m-label">${payoffMetricLabel}</div><div class="m-val" style="font-size:18px;">${payoffLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${payoffSub}</div></div>
     <div class="metric"><div class="m-label">💎 現金價值超越房貸</div><div class="m-val" style="font-size:18px;">${exceedLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${exceedSub || '&nbsp;'}</div></div>
     <div class="metric"><div class="m-label">📈 保單回本年</div><div class="m-val" style="font-size:18px;">${policyBreakEvenLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">解約金≥累計保費</div></div>
     <div class="metric"><div class="m-label">💱 假設匯率</div><div class="m-val" style="font-size:18px;">1 USD=${fmt(rate,2)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">TWD（估算基準）</div></div>
   `;
 
-  // 繳完房貸後（第 ${lastRow.year} 年房貸依正常攤還期程全數繳清，非提前用保單現金價值清償）：
+  // 一般房貸：繳完房貸後（第 ${lastRow.year} 年房貸依正常攤還期程全數繳清，非提前用保單現金價值清償），
   // 此時已無房貸月付款、也沒有寬限期與否的分別，現金流來源只剩配息基金的月配息，
   // 加上保單本身從約定領取年齡起，不論房貸清償與否都固定給付的生存保險金。
+  // 理財型房貸（寬限期＝還款年期）：全期只繳息、本金從未攤還，所以「每月現金流」在整個貸款期間都等於
+  // 配息－月息（跟「配息基金」分頁數字一致），並不是「繳完房貸後」才轉為全額保留；到期時本金整筆到期。
+  const noPayoffTitleEl = document.getElementById('summary-noPayoff-title');
+  if (noPayoffTitleEl) {
+    noPayoffTitleEl.textContent = isInterestOnlyLifetime
+      ? '📌 理財型房貸（只繳息）期間，持續現金流總覽'
+      : '📌 繳完房貸後，持續現金流總覽';
+  }
   const noPayoffBox = document.getElementById('summary-noPayoff');
   if (noPayoffBox) {
     if (fundResult) {
@@ -871,13 +926,29 @@ function renderSummary() {
       const survSub = survStartYear
         ? `第 ${survStartYear} 年起，不論房貸是否清償都領得到`
         : (isRetPolicy ? '尚未到達約定領取年齡' : '本商品無生存保險金');
-      noPayoffBox.innerHTML = `
-        <div class="metric"><div class="m-label">💵 每月現金流</div><div class="m-val" style="color:#0071e3">+${fmt(monthlyTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息基金月配息，全額保留</div></div>
-        <div class="metric"><div class="m-label">📅 每年現金流</div><div class="m-val" style="color:#0071e3">+${fmt(monthlyTwd*12 + survAnnualTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">月配息×12${survAnnualTwd>0?'（含保單生存保險金）':''}</div></div>
-        <div class="metric"><div class="m-label">🎁 保單生存保險金（年）</div><div class="m-val" style="color:${survAnnualTwd>0?'#0a8a4c':'#86868b'}">${survAnnualTwd>0?'+'+fmt(survAnnualTwd):'—'}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${survSub}</div></div>
-      `;
+
+      if (isInterestOnlyLifetime) {
+        const monthlyInterest = mortgageGraceMonthly;
+        const monthlyCashflow = monthlyTwd - monthlyInterest;
+        const yearlyCashflow = monthlyCashflow * 12 + survAnnualTwd;
+        noPayoffBox.className = 'metric-grid-4';
+        noPayoffBox.innerHTML = `
+          <div class="metric"><div class="m-label">💵 每月現金流</div><div class="m-val" style="color:${monthlyCashflow>=0?'#0071e3':'#d0392b'}">${monthlyCashflow>=0?'+':''}${fmt(monthlyCashflow)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息 ${fmt(monthlyTwd)}－房貸月息 ${fmt(monthlyInterest)}</div></div>
+          <div class="metric"><div class="m-label">📅 每年現金流</div><div class="m-val" style="color:${yearlyCashflow>=0?'#0071e3':'#d0392b'}">${yearlyCashflow>=0?'+':''}${fmt(yearlyCashflow)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">月現金流×12${survAnnualTwd>0?'（含保單生存保險金）':''}</div></div>
+          <div class="metric"><div class="m-label">🎁 保單生存保險金（年）</div><div class="m-val" style="color:${survAnnualTwd>0?'#0a8a4c':'#86868b'}">${survAnnualTwd>0?'+'+fmt(survAnnualTwd):'—'}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${survSub}</div></div>
+          <div class="metric"><div class="m-label">📌 到期應付本金</div><div class="m-val" style="color:#d0392b">TWD ${fmt(lastRow.endBal)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">第 ${lastRow.year} 年到期，需清償／轉貸／續約</div></div>
+        `;
+      } else {
+        noPayoffBox.className = 'metric-grid';
+        noPayoffBox.innerHTML = `
+          <div class="metric"><div class="m-label">💵 每月現金流</div><div class="m-val" style="color:#0071e3">+${fmt(monthlyTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息基金月配息，全額保留</div></div>
+          <div class="metric"><div class="m-label">📅 每年現金流</div><div class="m-val" style="color:#0071e3">+${fmt(monthlyTwd*12 + survAnnualTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">月配息×12${survAnnualTwd>0?'（含保單生存保險金）':''}</div></div>
+          <div class="metric"><div class="m-label">🎁 保單生存保險金（年）</div><div class="m-val" style="color:${survAnnualTwd>0?'#0a8a4c':'#86868b'}">${survAnnualTwd>0?'+'+fmt(survAnnualTwd):'—'}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${survSub}</div></div>
+        `;
+      }
     } else {
-      noPayoffBox.innerHTML = `<div class="hint" style="grid-column:1/-1;">請先完成「配息基金」分頁試算，才能顯示繳完房貸後的現金流。</div>`;
+      noPayoffBox.className = 'metric-grid';
+      noPayoffBox.innerHTML = `<div class="hint" style="grid-column:1/-1;">請先完成「配息基金」分頁試算，才能顯示${isInterestOnlyLifetime ? '只繳息期間' : '繳完房貸後'}的現金流。</div>`;
     }
   }
 }
