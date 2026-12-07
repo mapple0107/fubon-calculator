@@ -255,7 +255,7 @@
             <input type="number" id="loanGrace" value="2" step="1">
             <span class="unit">年</span>
           </div>
-          <div class="field-hint">0 = 無寬限期；等於還款年期 = 全期只繳息的「理財型房貸」</div>
+          <div class="field-hint">0 = 無寬限期，只繳利息</div>
         </div>
       </div>
     </div>
@@ -338,7 +338,7 @@
         <div class="cashflow-note" id="fund-summary"></div>
         <div style="max-height:420px; overflow-y:auto;">
         <table>
-          <thead><tr><th>年度</th><th>借款人年齡</th><th>房貸月還款</th><th>月配息</th><th>月現金流</th><th>年現金流</th></tr></thead>
+          <thead><tr><th>年度</th><th>借款人年齡</th><th>房貸月還款</th><th>月配息</th><th>月現金流</th><th>年現金流</th><th>累積現金流資產</th></tr></thead>
           <tbody id="fund-cashflow-table"></tbody>
         </table>
         </div>
@@ -385,7 +385,7 @@
           <select id="policyRetire"></select>
         </div>
       </div>
-      <div class="field" style="margin:14px 0;">
+      <div class="field" id="policyInputModeField" style="margin:14px 0;">
         <label>試算依據</label>
         <select id="policyInputMode" onchange="onPolicyInputModeChange()">
           <option value="annual_twd">年繳保費（萬元・台幣）</option>
@@ -410,7 +410,7 @@
       </div>
     </div>
 
-    <button class="calc-btn" onclick="calcPolicy()">試算保單</button>
+    <button class="calc-btn" id="policy-calc-btn" onclick="calcPolicy()">試算保單</button>
     <div class="warn" id="policy-error" style="display:none;"></div>
     <div class="hint show" id="policy-loading" style="display:none;">試算中，正在重新計算官方 Excel 建議書，請稍候（約 10～20 秒）...</div>
 
@@ -435,15 +435,15 @@
   <div id="section-summary" class="section">
     <div class="card">
       <h2>資產負債表</h2>
-      <div class="note">整合「房貸試算」的房貸餘額與「保單試算」的保單現金價值、身故保額，觀察隨時間推移，保單現金價值是否足以覆蓋剩餘房貸餘額（配息基金另列參考，因配息已用於繳納房貸，不重複計入此差額）。本表數字均為簡化假設，僅供概念參考。</div>
-      <div class="hint" id="summary-hint">請先完成「房貸試算」與「保單試算」兩個分頁的試算，這裡才會顯示結果。</div>
+      <div class="note">整合「房貸試算」的房貸餘額、「保單試算」的保單現金價值與身故保額，以及「配息基金」累積現金流資產，觀察隨時間推移，資產總額（保單現金價值＋基金累積現金流資產）是否足以覆蓋剩餘房貸餘額。若在「保單試算」分頁選擇「不規劃保單」，則只以配息基金累積現金流資產與房貸餘額比較。本表數字均為簡化假設，僅供概念參考。</div>
+      <div class="hint" id="summary-hint">請先完成「房貸試算」分頁的試算，並在「保單試算」分頁試算保單或選擇「不規劃保單」，這裡才會顯示結果。</div>
       <div id="summary-content" style="display:none;">
         <div class="cashflow-note" id="summary-fx-note"></div>
         <div class="cashflow-note" id="summary-interest-only-note" style="display:none;"></div>
         <div class="metric-grid-4" id="summary-metrics"></div>
         <div style="max-height:420px; overflow-y:auto;">
         <table class="tbl-summary">
-          <thead><tr><th>年度</th><th>借款人年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>保單現金價值</th><th>基金累計投入</th><th>貸款與現價差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存保險金<br><small>（台幣／年）</small></th></tr></thead>
+          <thead><tr><th>年度</th><th>借款人年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>保單現金價值</th><th>基金累積現金流資產<br><small>（台幣）</small></th><th>總資產與房貸差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存保險金<br><small>（台幣／年）</small></th></tr></thead>
           <tbody id="summary-table"></tbody>
         </table>
         </div>
@@ -659,6 +659,7 @@ async function fetchFundLiveRate() {
 }
 
 let fundResult = null;
+let fundCumulativeByYear = {}; // 每年累積現金流資產（年現金流逐年相加），供「資產負債表」分頁共用
 
 function calcFund() {
   const wan = parseFloat(document.getElementById('fundInvest').value) || 0;
@@ -695,6 +696,7 @@ function renderFundCashflow() {
   if (!mortgageSchedule) {
     hintEl.classList.add('show');
     contentEl.style.display = 'none';
+    fundCumulativeByYear = {};
     return;
   }
   hintEl.classList.remove('show');
@@ -734,11 +736,15 @@ function renderFundCashflow() {
 
   const tbody = document.getElementById('fund-cashflow-table');
   tbody.innerHTML = '';
+  fundCumulativeByYear = {};
+  let cumulative = 0;
   mortgageSchedule.forEach(row => {
     const isGrace = row.year <= mortgageGraceYears;
     const payment = isGrace ? graceMonthly : amortMonthly;
     const cashflow = monthlyTwd - payment;
     const yearCashflow = cashflow * 12;
+    cumulative += yearCashflow;
+    fundCumulativeByYear[row.year] = cumulative;
     const age = baseAge !== null ? baseAge + (row.year - 1) : null;
     const tags = (isGrace ? (isInterestOnly ? '<span class="row-tag interest-only">只繳息</span>' : '<span class="row-tag grace">寬限</span>') : '') +
       (cashflow >= 0 ? '<span class="row-tag covered">配息覆蓋</span>' : '');
@@ -749,6 +755,7 @@ function renderFundCashflow() {
       <td>${fmt(monthlyTwd)}</td>
       <td style="color:${cashflow>=0?'#1a8a3c':'#d0392b'}">${cashflow>=0?'+':''}${fmt(cashflow)}</td>
       <td style="color:${yearCashflow>=0?'#1a8a3c':'#d0392b'}">${yearCashflow>=0?'+':''}${fmt(yearCashflow)}</td>
+      <td style="color:${cumulative>=0?'#1a8a3c':'#d0392b'}">${cumulative>=0?'+':''}${fmt(cumulative)}</td>
     </tr>`;
   });
 }
@@ -771,7 +778,8 @@ function togglePayoffRow(year) {
 function renderSummary() {
   const hint = document.getElementById('summary-hint');
   const content = document.getElementById('summary-content');
-  if (!mortgageSchedule || !policyTableRows.length || !(policyTableRate > 0)) {
+  const policyReady = policyNotPlanned || (policyTableRows.length > 0 && policyTableRate > 0);
+  if (!mortgageSchedule || !policyReady) {
     hint.classList.add('show');
     content.style.display = 'none';
     return;
@@ -779,13 +787,14 @@ function renderSummary() {
   hint.classList.remove('show');
   content.style.display = 'block';
 
-  const rate = policyTableRate;
+  const rate = policyTableRate > 0 ? policyTableRate : (parseFloat(document.getElementById('fundFxRate').value) || 0);
   const birthVal = document.getElementById('loanBirthdate').value;
   const baseAge = computeAgeFromBirthdate(birthVal);
   const isInterestOnlyLifetime = mortgageIsInterestOnly;
 
-  document.getElementById('summary-fx-note').textContent =
-    `保單數值以假設匯率 1 USD ≈ ${fmt(rate,2)} TWD 換算成台幣進行比較，實際金額以匯率波動為準。`;
+  document.getElementById('summary-fx-note').textContent = policyNotPlanned
+    ? '未規劃保單：下表「保單現金價值」「身故保額」「保單生存保險金」欄位不適用，資產與房貸餘額比較只計入配息基金的累積現金流資產。'
+    : `保單數值以假設匯率 1 USD ≈ ${fmt(rate,2)} TWD 換算成台幣進行比較，實際金額以匯率波動為準。`;
 
   const interestOnlyNoteEl = document.getElementById('summary-interest-only-note');
   if (interestOnlyNoteEl) {
@@ -804,7 +813,8 @@ function renderSummary() {
   const survStartRow = isRetPolicy ? policyTableRows.find(r => ((r.survival_total ?? r.survival_benefit) || 0) > 0) : null;
   const survStartYear = survStartRow ? Math.round(survStartRow.policy_year) : null;
 
-  // 先算出每一年的資料與「貸款與現價差額」轉正的年度，再畫表格（需要先知道轉正年度才能標記該列）。
+  // 先算出每一年的資料與「總資產與房貸差額」轉正的年度，再畫表格（需要先知道轉正年度才能標記該列）。
+  // 「總資產」＝保單現金價值（若有規劃保單）＋配息基金累積現金流資產（若已試算配息基金）。
   let exceedYear = null;
   const rowsOut = mortgageSchedule.map(row => {
     const pRow = findPolicyRowForYear(row.year);
@@ -814,15 +824,12 @@ function renderSummary() {
     const cashTwd = (cashUsd !== null && cashUsd !== undefined) ? cashUsd * rate : null;
     const deathTwd = (deathUsd !== null && deathUsd !== undefined) ? deathUsd * rate : null;
     const survTwd = survUsd > 0 ? survUsd * rate : null;
-    const gap = (cashTwd !== null ? cashTwd : 0) - row.endBal;
+    const fundCum = (fundResult && fundCumulativeByYear[row.year] !== undefined) ? fundCumulativeByYear[row.year] : 0;
+    const gap = (cashTwd !== null ? cashTwd : 0) + fundCum - row.endBal;
     const age = baseAge !== null ? baseAge + (row.year - 1) : null;
     if (exceedYear === null && gap >= 0) exceedYear = row.year;
-    return { row, age, cashTwd, deathTwd, survTwd, gap };
+    return { row, age, cashTwd, deathTwd, survTwd, fundCum, gap };
   });
-
-  const fundCell = fundResult
-    ? `<span style="color:#1a8a3c">+${fmt(fundResult.eff)}</span>`
-    : '<span style="color:#86868b">—</span>';
 
   const tbody = document.getElementById('summary-table');
   tbody.innerHTML = '';
@@ -830,6 +837,9 @@ function renderSummary() {
     const isExceedRow = r.row.year === exceedYear;
     const canPayoff = r.gap >= 0 && !!fundResult;
     const isExpanded = canPayoff && payoffExpandedYears.has(r.row.year);
+    const fundCell = fundResult
+      ? `<span style="color:${r.fundCum>=0?'#1a8a3c':'#d0392b'}">${r.fundCum>=0?'+':''}${fmt(r.fundCum)}</span>`
+      : '<span style="color:#86868b">—</span>';
     let tags = isExceedRow ? '<span class="row-tag exceed">超越</span>' : '';
     if (canPayoff) {
       tags += `<span class="row-tag payoff" onclick="togglePayoffRow(${r.row.year})">💰 清償房貸 ${isExpanded ? '▲' : '▼'}</span>`;
@@ -851,10 +861,12 @@ function renderSummary() {
       const monthlyTwd = fundResult.monthlyTwd;
       const beforeCashflow = monthlyTwd - payment;
       const survTwdRow = r.survTwd || 0;
+      const payoffSourceLabel = (r.cashTwd !== null && r.fundCum > 0) ? '保單現金價值＋配息基金累積現金流資產'
+        : (r.cashTwd !== null ? '保單現金價值' : '配息基金累積現金流資產');
       tbody.innerHTML += `<tr class="payoff-detail-row">
         <td colspan="8">
           <div class="payoff-detail">
-            <div class="payoff-note">假設在第 ${r.row.year} 年（借款人 ${r.age !== null ? r.age + ' 歲' : '—'}）用保單現金價值一次還清房貸餘額 TWD ${fmt(r.row.endBal)}。</div>
+            <div class="payoff-note">假設在第 ${r.row.year} 年（借款人 ${r.age !== null ? r.age + ' 歲' : '—'}）用${payoffSourceLabel}一次還清房貸餘額 TWD ${fmt(r.row.endBal)}。</div>
             <div class="payoff-note">之後不需再繳房貸月付款，現金流全部轉為保留配息。</div>
             <div class="payoff-metrics">
               <div class="payoff-metric">
@@ -898,13 +910,15 @@ function renderSummary() {
     const cash = r.total_cash_value ?? r.cash_value;
     return cash !== null && cash !== undefined && r.cum_premium && cash >= r.cum_premium;
   });
-  const policyBreakEvenLabel = breakEvenPolicyRow ? `第 ${Math.round(breakEvenPolicyRow.policy_year)} 年` : '期間內未回本';
+  const policyBreakEvenLabel = policyNotPlanned ? '未規劃保單' : (breakEvenPolicyRow ? `第 ${Math.round(breakEvenPolicyRow.policy_year)} 年` : '期間內未回本');
+  const rateTileVal = policyNotPlanned ? '—' : `1 USD=${fmt(rate,2)}`;
+  const rateTileSub = policyNotPlanned ? '未規劃保單，無需換算' : 'TWD（估算基準）';
 
   document.getElementById('summary-metrics').innerHTML = `
     <div class="metric"><div class="m-label">${payoffMetricLabel}</div><div class="m-val" style="font-size:18px;">${payoffLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${payoffSub}</div></div>
-    <div class="metric"><div class="m-label">💎 現金價值超越房貸</div><div class="m-val" style="font-size:18px;">${exceedLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${exceedSub || '&nbsp;'}</div></div>
-    <div class="metric"><div class="m-label">📈 保單回本年</div><div class="m-val" style="font-size:18px;">${policyBreakEvenLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">解約金≥累計保費</div></div>
-    <div class="metric"><div class="m-label">💱 假設匯率</div><div class="m-val" style="font-size:18px;">1 USD=${fmt(rate,2)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">TWD（估算基準）</div></div>
+    <div class="metric"><div class="m-label">💎 資產超越房貸</div><div class="m-val" style="font-size:18px;">${exceedLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${exceedSub || '&nbsp;'}</div></div>
+    <div class="metric"><div class="m-label">📈 保單回本年</div><div class="m-val" style="font-size:18px;">${policyBreakEvenLabel}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${policyNotPlanned ? '' : '解約金≥累計保費'}</div></div>
+    <div class="metric"><div class="m-label">💱 假設匯率</div><div class="m-val" style="font-size:18px;">${rateTileVal}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${rateTileSub}</div></div>
   `;
 
   // 一般房貸：繳完房貸後（第 ${lastRow.year} 年房貸依正常攤還期程全數繳清，非提前用保單現金價值清償），
@@ -973,6 +987,10 @@ const POLICY_OPTIONS = [
 
 function buildPolicyOptions() {
   const sel = document.getElementById('policySelect');
+  const noneOpt = document.createElement('option');
+  noneOpt.value = 'none';
+  noneOpt.textContent = '不規劃保單（僅試算房貸＋配息基金）';
+  sel.appendChild(noneOpt);
   POLICY_OPTIONS.forEach((p, i) => {
     const opt = document.createElement('option');
     opt.value = i;
@@ -1001,6 +1019,27 @@ function policyTerm(product) {
 
 function onPolicySelectChange() {
   const idx = document.getElementById('policySelect').value;
+  const calcBtn = document.getElementById('policy-calc-btn');
+  const inputModeField = document.getElementById('policyInputModeField');
+
+  if (idx === 'none') {
+    document.getElementById('policyTermField').style.display = 'none';
+    document.getElementById('policyFreqField').style.display = 'none';
+    document.getElementById('policyScenarioField').style.display = 'none';
+    document.getElementById('policyBonusField').style.display = 'none';
+    document.getElementById('policyRetireField').style.display = 'none';
+    if (inputModeField) inputModeField.style.display = 'none';
+    document.getElementById('policyAnnualTwdField').style.display = 'none';
+    document.getElementById('policyFaceField').style.display = 'none';
+    document.getElementById('policyProductHint').textContent =
+      '不規劃保單：僅計算房貸與配息基金，資產負債表會改以「配息基金累積現金流資產」與房貸餘額比較。';
+    if (calcBtn) calcBtn.textContent = '確認不規劃保單';
+    return;
+  }
+  if (inputModeField) inputModeField.style.display = '';
+  if (calcBtn) calcBtn.textContent = '試算保單';
+  onPolicyInputModeChange();
+
   const product = POLICY_OPTIONS[parseInt(idx)];
   if (!product) return;
 
@@ -1068,6 +1107,26 @@ async function calcPolicy() {
   resultsEl.classList.remove('show');
 
   const idx = document.getElementById('policySelect').value;
+
+  if (idx === 'none') {
+    policyTableRows = [];
+    policyTableRate = 0;
+    policyTableCurrency = 'USD';
+    policyTableProduct = null;
+    policyNotPlanned = true;
+    document.getElementById('policy-metrics').innerHTML =
+      `<div class="hint show" style="grid-column:1/-1;">已選擇不規劃保單，資產負債表將只計算房貸與配息基金。</div>`;
+    document.getElementById('policy-summary').textContent = '';
+    document.getElementById('policy-thead').innerHTML = '';
+    document.getElementById('policy-table').innerHTML = '';
+    document.getElementById('policy-download-btn').style.display = 'none';
+    resultsEl.classList.add('show');
+    resultsEl.scrollIntoView({behavior:'smooth'});
+    if (typeof renderSummary === 'function') renderSummary();
+    return;
+  }
+  policyNotPlanned = false;
+
   const product = POLICY_OPTIONS[parseInt(idx)];
   if (!product) return;
 
@@ -1143,6 +1202,7 @@ let policyTableRows = [];
 let policyTableRate = 0;
 let policyTableCurrency = 'USD';
 let policyTableProduct = null;   // 目前這筆試算對應的商品設定（RET 型如 PF55~65 才需要顯示生存金欄位）
+let policyNotPlanned = false;    // 使用者是否在「保單試算」分頁選擇「不規劃保單」，供「資產負債表」分頁判斷是否仍可顯示結果
 
 function togglePolicyCurrency() {
   if (!(policyTableRate > 0)) return;
@@ -1232,6 +1292,8 @@ function renderPolicyResults(data, product, rate) {
 
   document.getElementById('policy-results').classList.add('show');
   document.getElementById('policy-results').scrollIntoView({behavior:'smooth'});
+
+  if (typeof renderSummary === 'function') renderSummary();
 }
 
 buildFundOptions();
