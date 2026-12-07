@@ -438,7 +438,7 @@
   <div id="section-summary" class="section">
     <div class="card">
       <h2>資產負債表</h2>
-      <div class="note">整合「房貸試算」的房貸餘額、「保單試算」的保單現金價值與身故保額，以及「配息基金」累積現金流資產，觀察隨時間推移，資產總額（保單現金價值＋基金累積現金流資產）是否足以覆蓋剩餘房貸餘額。若在「保單試算」分頁選擇「不規劃保單」，「保單現金價值」欄位會改以配息基金的實際投入金額（本金）代入，與累積現金流資產合計後再與房貸餘額比較。本表數字均為簡化假設，僅供概念參考。</div>
+      <div class="note">整合「房貸試算」的房貸餘額、「保單試算」的投資型保單價值與身故保額，以及「配息基金」累積現金流資產，觀察隨時間推移，資產總額（投資型保單價值＋基金累積現金流資產）是否足以覆蓋剩餘房貸餘額。若在「保單試算」分頁選擇「不規劃保單」，「投資型保單價值」欄位會改以配息基金的實際投入金額（本金）代入，與累積現金流資產合計後再與房貸餘額比較。本表數字均為簡化假設，僅供概念參考。</div>
       <div class="hint" id="summary-hint">請先完成「房貸試算」分頁的試算，並在「保單試算」分頁試算保單或選擇「不規劃保單」，這裡才會顯示結果。</div>
       <div id="summary-content" style="display:none;">
         <div class="cashflow-note" id="summary-fx-note"></div>
@@ -446,7 +446,7 @@
         <div class="metric-grid-4" id="summary-metrics"></div>
         <div style="max-height:420px; overflow-y:auto; overflow-x:auto;">
         <table class="tbl-summary">
-          <thead><tr><th>年度</th><th>借款人<br>年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>保單現金<br>價值</th><th>基金累積<br>現金流資產<br><small>（台幣）</small></th><th>總資產與<br>房貸差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存<br>保險金<br><small>（台幣／年）</small></th></tr></thead>
+          <thead><tr><th>年度</th><th>借款人<br>年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>投資型保單<br>價值</th><th>基金累積<br>現金流資產<br><small>（台幣）</small></th><th>總資產與<br>房貸差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存<br>保險金<br><small>（台幣／年）</small></th></tr></thead>
           <tbody id="summary-table"></tbody>
         </table>
         </div>
@@ -796,7 +796,7 @@ function renderSummary() {
   const isInterestOnlyLifetime = mortgageIsInterestOnly;
 
   document.getElementById('summary-fx-note').textContent = policyNotPlanned
-    ? '未規劃保單：下表「保單現金價值」欄位已改以配息基金的實際投入金額（本金）代入；「身故保額」「保單生存保險金」欄位不適用。資產與房貸餘額比較計入基金實際投入金額與累積現金流資產。'
+    ? '未規劃保單：下表「投資型保單價值」欄位已改以配息基金的實際投入金額（本金）代入；「身故保額」「保單生存保險金」欄位不適用。資產與房貸餘額比較計入基金實際投入金額與累積現金流資產。'
     : `保單數值以假設匯率 1 USD ≈ ${fmt(rate,2)} TWD 換算成台幣進行比較，實際金額以匯率波動為準。`;
 
   const interestOnlyNoteEl = document.getElementById('summary-interest-only-note');
@@ -817,8 +817,8 @@ function renderSummary() {
   const survStartYear = survStartRow ? Math.round(survStartRow.policy_year) : null;
 
   // 先算出每一年的資料與「總資產與房貸差額」轉正的年度，再畫表格（需要先知道轉正年度才能標記該列）。
-  // 「總資產」＝保單現金價值（若有規劃保單）＋配息基金累積現金流資產（若已試算配息基金）。
-  // 未規劃保單時，「保單現金價值」欄位沒有真正的保單數字可用，改以配息基金的實際投入金額（本金，扣除手續費後）
+  // 「總資產」＝投資型保單價值（若有規劃保單）＋配息基金累積現金流資產（若已試算配息基金）。
+  // 未規劃保單時，「投資型保單價值」欄位沒有真正的保單數字可用，改以配息基金的實際投入金額（本金，扣除手續費後）
   // 代入，當作這筆資金仍在投資、可視為資產的一部分（固定不隨年度變化，跟累積現金流資產是分開累加的兩塊）。
   let exceedYear = null;
   const rowsOut = mortgageSchedule.map(row => {
@@ -873,7 +873,7 @@ function renderSummary() {
       const survTwdRow = r.survTwd || 0;
       const hasRealPolicyCash = r.cashTwd !== null && !r.cashIsFundPrincipal;
       const payoffSourceLabel = hasRealPolicyCash
-        ? (r.fundCum > 0 ? '保單現金價值＋配息基金累積現金流資產' : '保單現金價值')
+        ? (r.fundCum > 0 ? '投資型保單價值＋配息基金累積現金流資產' : '投資型保單價值')
         : '配息基金實際投入金額＋累積現金流資產';
       tbody.innerHTML += `<tr class="payoff-detail-row">
         <td colspan="8">
@@ -933,7 +933,7 @@ function renderSummary() {
     <div class="metric"><div class="m-label">💱 假設匯率</div><div class="m-val" style="font-size:18px;">${rateTileVal}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${rateTileSub}</div></div>
   `;
 
-  // 一般房貸：繳完房貸後（第 ${lastRow.year} 年房貸依正常攤還期程全數繳清，非提前用保單現金價值清償），
+  // 一般房貸：繳完房貸後（第 ${lastRow.year} 年房貸依正常攤還期程全數繳清，非提前用投資型保單價值清償），
   // 此時已無房貸月付款、也沒有寬限期與否的分別，現金流來源只剩配息基金的月配息，
   // 加上保單本身從約定領取年齡起，不論房貸清償與否都固定給付的生存保險金。
   // 理財型房貸（寬限期＝還款年期）：全期只繳息、本金從未攤還，所以「每月現金流」在整個貸款期間都等於
