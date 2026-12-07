@@ -118,6 +118,9 @@
     text-align: left; padding-left: 4px; padding-right: 8px; white-space: nowrap; width: 1%;
   }
   table.tbl-summary th:last-child, table.tbl-summary td:last-child { white-space: nowrap; }
+  table.tbl-summary { min-width: 760px; }
+  table.tbl-summary th { white-space: nowrap; line-height: 1.45; }
+  table.tbl-summary tr:not(.payoff-detail-row) td { white-space: nowrap; }
   .results { display: none; }
   .results.show { display: block; }
   .summary-row { font-size: 12.5px; color: #86868b; margin-top: 10px; text-align: center; }
@@ -441,9 +444,9 @@
         <div class="cashflow-note" id="summary-fx-note"></div>
         <div class="cashflow-note" id="summary-interest-only-note" style="display:none;"></div>
         <div class="metric-grid-4" id="summary-metrics"></div>
-        <div style="max-height:420px; overflow-y:auto;">
+        <div style="max-height:420px; overflow-y:auto; overflow-x:auto;">
         <table class="tbl-summary">
-          <thead><tr><th>年度</th><th>借款人年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>保單現金價值</th><th>基金累積現金流資產<br><small>（台幣）</small></th><th>總資產與房貸差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存保險金<br><small>（台幣／年）</small></th></tr></thead>
+          <thead><tr><th>年度</th><th>借款人<br>年齡</th><th>房貸餘額<br><small>（台幣）</small></th><th>保單現金<br>價值</th><th>基金累積<br>現金流資產<br><small>（台幣）</small></th><th>總資產與<br>房貸差額</th><th>身故保額<br><small>（台幣）</small></th><th>保單生存<br>保險金<br><small>（台幣／年）</small></th></tr></thead>
           <tbody id="summary-table"></tbody>
         </table>
         </div>
@@ -464,12 +467,12 @@
 const FUND_OPTIONS = [
   { name:"JFP11", label:"JFP11｜摩根多重收益基金",  nav:70.77,  dist:0.597 },
   { name:"ACC3",  label:"ACC3｜聯博多元資產收益組合-AI類型", nav:8.81, dist:0.075 },
-  { name:"IGB5",  label:"IGB5｜景順環球高評級企業債券", nav:6.6239, dist:0.051 },
-  { name:"FRP4",  label:"FRP4｜富蘭克林穩定月收益", nav:9.57, dist:0.067 },
-  { name:"DSP5",  label:"DSP5｜安聯收益成長(美元)", nav:7.9474, dist:0.06 },
+  { name:"IGB5",  label:"IGB5｜景順環球高評級企業債券", nav:6.6312, dist:0.051 },
+  { name:"FRP4",  label:"FRP4｜富蘭克林穩定月收益", nav:9.59, dist:0.067 },
+  { name:"DSP5",  label:"DSP5｜安聯收益成長(美元)", nav:7.9725, dist:0.06 },
   { name:"SCP6",  label:"SCP6｜施羅德環球收益成長", nav:130.3249, dist:1.084531 },
-  { name:"ESC1",  label:"ESC1｜瀚亞多重收益B類型-美元", nav:7.79, dist:0.07 },
-  { name:"MLE24", label:"MLE24｜貝萊德世界科技基金", nav:17.25, dist:0.162 },
+  { name:"ESC1",  label:"ESC1｜瀚亞多重收益B類型-美元", nav:7.77, dist:0.07 },
+  { name:"MLE24", label:"MLE24｜貝萊德世界科技基金", nav:17.77, dist:0.162 },
 ];
 
 function fmt(n, dec=0) {
