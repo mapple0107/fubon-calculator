@@ -171,6 +171,32 @@
     font-weight: 600; margin-bottom: 14px; cursor: pointer; user-select: none;
   }
   .check-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: #0071e3; cursor: pointer; }
+  .fund-block { border: 1px solid #eee; border-radius: 16px; padding: 1.1rem; margin-bottom: 12px; position: relative; background: #fcfcfd; }
+  .fund-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-right: 28px; }
+  .fund-title { font-size: 13px; font-weight: 700; color: #0071e3; }
+  .remove-btn { position: absolute; top: 12px; right: 12px; background: none; border: none; color: #c7c7cc; font-size: 18px; cursor: pointer; line-height: 1; }
+  .remove-btn:hover { color: #ff3b30; }
+  .ratio-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .ratio-row label { font-size: 13px; color: #86868b; white-space: nowrap; font-weight: 500; }
+  .ratio-inp {
+    width: 90px; font-size: 15px; font-weight: 600; padding: 8px 11px; border-radius: 10px;
+    border: 1px solid #e5e5ea; background: #f9f9fb; color: #1d1d1f;
+    font-family: "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .ratio-inp:focus { outline: none; border-color: #0071e3; background: #fff; }
+  .ratio-total {
+    font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px; margin-bottom: 12px; display: none;
+    font-family: "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .ratio-total.ok  { background: #e8f8ee; color: #1a8a3c; display: block; }
+  .ratio-total.err { background: #fef0ef; color: #d0392b; display: block; }
+  .add-btn {
+    width: 100%; padding: 11px; border-radius: 12px; border: 1.5px dashed #d2d2d7;
+    background: none; color: #0071e3; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 2px;
+  }
+  .add-btn:hover { background: #eef6ff; border-color: #0071e3; }
 </style>
 </head>
 <body>
@@ -283,13 +309,7 @@
     <div class="card">
       <h2>配息基金假設</h2>
       <div class="note">以下淨值／配息金額僅為試算示範用假設值，正確最新數字請至「配息計算機」頁面查詢。</div>
-      <div class="field" style="margin-bottom:14px;">
-        <label>選擇基金（自動帶入淨值／每單位分配金額）</label>
-        <select id="fundSelect" onchange="onFundSelectChange()">
-          <option value="">── 手動輸入假設值 ──</option>
-        </select>
-      </div>
-      <div class="grid3">
+      <div class="grid3" style="margin-bottom:16px;">
         <div class="field">
           <label>投入金額</label>
           <div class="input-wrap">
@@ -312,22 +332,10 @@
           </div>
         </div>
       </div>
-      <div class="grid3" style="margin-top:14px;">
-        <div class="field">
-          <label>假設淨值（USD/單位）</label>
-          <div class="input-wrap">
-            <input type="number" id="fundNav" value="8.00" step="0.01">
-            <span class="unit">USD</span>
-          </div>
-        </div>
-        <div class="field">
-          <label>假設每單位月配息（USD）</label>
-          <div class="input-wrap">
-            <input type="number" id="fundDist" value="0.06" step="0.001">
-            <span class="unit">USD</span>
-          </div>
-        </div>
-      </div>
+      <div id="fund-ratio-total" class="ratio-total"></div>
+      <div id="fund-blocks"></div>
+      <button class="add-btn" type="button" onclick="addFundBlock()">＋ 新增基金</button>
+      <div class="warn" id="fund-warn"></div>
       <div class="fee-info" id="fund-fee-info" style="margin-top:14px;"></div>
     </div>
 
@@ -335,6 +343,12 @@
 
     <div class="results card" id="fund-results" style="margin-top:1.25rem;">
       <h2>配息試算結果</h2>
+      <div id="fund-breakdown" style="display:none; margin-bottom:1.1rem; overflow-x:auto;">
+        <table>
+          <thead><tr><th>基金</th><th>配置比例</th><th>投入金額</th><th>淨值</th><th>單位數</th><th>每單位月配</th><th>月配息（TWD）</th><th>年化配息率</th></tr></thead>
+          <tbody id="fund-breakdown-table"></tbody>
+        </table>
+      </div>
       <div class="hint" id="fund-cashflow-hint">請先完成上方「房貸試算」分頁的試算，這裡才會一併顯示房貸現金流分析。</div>
       <div id="fund-cashflow-content" style="display:none;">
         <div class="metric-grid-5" id="fund-metrics"></div>
@@ -628,24 +642,117 @@ function onFundInvestChange() {
   document.getElementById('fundFeePct').value = getDefaultFundFeeRate(wan);
 }
 
-function buildFundOptions() {
-  const sel = document.getElementById('fundSelect');
-  FUND_OPTIONS.forEach((f, i) => {
-    const opt = document.createElement('option');
-    opt.value = i;
-    opt.textContent = f.label;
-    sel.appendChild(opt);
-  });
+// 配息基金可新增多檔：第 1 檔預設 100%；新增第 2 檔起顯示「配置比例」欄位（總和需等於 100%），樣式同配息計算機的「基金組合試算」。
+let fundSeq = 0;
+let fundOrder = [];
+
+function fundOptionsHtml() {
+  let o = '<option value="">── 手動輸入假設值 ──</option>';
+  FUND_OPTIONS.forEach((f, i) => { o += `<option value="${i}">${f.label}</option>`; });
+  return o;
 }
 
-function onFundSelectChange() {
-  const val = document.getElementById('fundSelect').value;
+function addFundBlock(presetIdx) {
+  fundSeq++;
+  const id = 'f' + fundSeq;
+  fundOrder.push(id);
+  const div = document.createElement('div');
+  div.className = 'fund-block';
+  div.id = 'fundblock-' + id;
+  div.innerHTML = `
+    <div class="fund-header"><div class="fund-title">基金 ${fundOrder.length}</div></div>
+    <button class="remove-btn" type="button" onclick="removeFundBlock('${id}')" title="移除">✕</button>
+    <div class="field" style="margin-bottom:12px;">
+      <label>選擇基金（自動帶入淨值／每單位分配金額）</label>
+      <select id="fsel-${id}" onchange="onFundBlockSelect('${id}')">${fundOptionsHtml()}</select>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label>假設淨值（USD/單位）</label>
+        <div class="input-wrap"><input type="number" id="fnav-${id}" value="8.00" step="0.01"><span class="unit">USD</span></div>
+      </div>
+      <div class="field">
+        <label>假設每單位月配息（USD）</label>
+        <div class="input-wrap"><input type="number" id="fdist-${id}" value="0.06" step="0.001"><span class="unit">USD</span></div>
+      </div>
+    </div>
+    <div class="ratio-row" id="fratio-row-${id}">
+      <label>配置比例</label>
+      <input class="ratio-inp" type="number" id="fratio-${id}" value="0" min="0" max="100" step="1" oninput="updateFundRatioTotal()">
+      <span style="font-size:14px;color:#6e6e73;">%</span>
+    </div>`;
+  document.getElementById('fund-blocks').appendChild(div);
+  if (presetIdx !== undefined) {
+    document.getElementById('fsel-' + id).value = presetIdx;
+    onFundBlockSelect(id);
+  }
+  // 從 1 檔變 2 檔時，自動平均分配比例；之後新增的基金預設 0%，由使用者自行調整
+  if (fundOrder.length === 2) {
+    document.getElementById('fratio-' + fundOrder[0]).value = 50;
+    document.getElementById('fratio-' + fundOrder[1]).value = 50;
+  }
+  refreshFundBlocksUI();
+}
+
+function removeFundBlock(id) {
+  if (fundOrder.length <= 1) return;
+  document.getElementById('fundblock-' + id).remove();
+  fundOrder = fundOrder.filter(x => x !== id);
+  if (fundOrder.length === 1) document.getElementById('fratio-' + fundOrder[0]).value = 100;
+  refreshFundBlocksUI();
+}
+
+function refreshFundBlocksUI() {
+  const multi = fundOrder.length > 1;
+  fundOrder.forEach((id, i) => {
+    const block = document.getElementById('fundblock-' + id);
+    block.querySelector('.fund-title').textContent = '基金 ' + (i + 1);
+    block.querySelector('.remove-btn').style.display = multi ? '' : 'none';
+    document.getElementById('fratio-row-' + id).style.display = multi ? '' : 'none';
+  });
+  updateFundRatioTotal();
+}
+
+function updateFundRatioTotal() {
+  const el = document.getElementById('fund-ratio-total');
+  if (fundOrder.length <= 1) { el.className = 'ratio-total'; return; }
+  let total = 0;
+  fundOrder.forEach(id => { total += parseFloat(document.getElementById('fratio-' + id).value) || 0; });
+  if (Math.abs(total - 100) < 0.01) {
+    el.className = 'ratio-total ok';
+    el.textContent = `✅ 配置比例總和：${total}%（正確）`;
+  } else {
+    el.className = 'ratio-total err';
+    el.textContent = `⚠️ 配置比例總和：${total}%（需等於 100%）`;
+  }
+}
+
+function onFundBlockSelect(id) {
+  const val = document.getElementById('fsel-' + id).value;
   if (val === '') return;
   const f = FUND_OPTIONS[parseInt(val)];
   if (!f) return;
-  document.getElementById('fundNav').value = f.nav;
-  document.getElementById('fundDist').value = f.dist;
-  onFundInvestChange();
+  document.getElementById('fnav-' + id).value = f.nav;
+  document.getElementById('fdist-' + id).value = f.dist;
+}
+
+function getFundBlocks() {
+  const multi = fundOrder.length > 1;
+  return fundOrder.map((id, i) => {
+    const selVal = document.getElementById('fsel-' + id).value;
+    const preset = selVal !== '' ? FUND_OPTIONS[parseInt(selVal)] : null;
+    return {
+      name: preset ? preset.name : `自訂基金 ${i + 1}`,
+      nav: parseFloat(document.getElementById('fnav-' + id).value) || 0,
+      dist: parseFloat(document.getElementById('fdist-' + id).value) || 0,
+      ratio: multi ? (parseFloat(document.getElementById('fratio-' + id).value) || 0) : 100,
+    };
+  });
+}
+
+function showFundWarn(msg) {
+  const w = document.getElementById('fund-warn');
+  w.textContent = msg; w.style.display = 'block';
 }
 
 async function fetchFundLiveRate() {
@@ -665,24 +772,55 @@ let fundResult = null;
 let fundCumulativeByYear = {}; // 每年累積現金流資產（年現金流逐年相加），供「資產負債表」分頁共用
 
 function calcFund() {
+  const warn = document.getElementById('fund-warn');
+  warn.style.display = 'none';
   const wan = parseFloat(document.getElementById('fundInvest').value) || 0;
   const invest = wan * 10000;
   const feeRate = (parseFloat(document.getElementById('fundFeePct').value) || 0) / 100;
   const fxRate = parseFloat(document.getElementById('fundFxRate').value) || 0;
-  const nav = parseFloat(document.getElementById('fundNav').value) || 0;
-  const dist = parseFloat(document.getElementById('fundDist').value) || 0;
+  const funds = getFundBlocks();
+
+  if (funds.length > 1) {
+    const total = funds.reduce((s, f) => s + f.ratio, 0);
+    if (Math.abs(total - 100) >= 0.01) { showFundWarn(`配置比例總和為 ${total}%，需等於 100%。`); return; }
+    const zero = funds.find(f => !f.ratio);
+    if (zero) { showFundWarn(`「${zero.name}」配置比例為 0%。`); return; }
+  }
+  const badNav = funds.find(f => !f.nav);
+  if (badNav) { showFundWarn(`請輸入「${badNav.name}」的淨值。`); return; }
 
   const eff = invest * (1 - feeRate);
-  const units = (fxRate && nav) ? (eff / fxRate / nav) : 0;
-  const monthlyUsd = units * dist;
+  const details = funds.map(f => {
+    const allocTwd = eff * f.ratio / 100;
+    const units = fxRate ? (allocTwd / fxRate / f.nav) : 0;
+    const monthlyUsd = units * f.dist;
+    const monthlyTwd = monthlyUsd * fxRate;
+    return { ...f, allocTwd, units, monthlyUsd, monthlyTwd,
+             yieldPct: allocTwd > 0 ? (monthlyTwd * 12 / allocTwd * 100) : 0 };
+  });
+  const units = details.reduce((s, d) => s + d.units, 0);
+  const monthlyUsd = details.reduce((s, d) => s + d.monthlyUsd, 0);
   const monthlyTwd = monthlyUsd * fxRate;
   const yearlyTwd = monthlyTwd * 12;
   const yieldPct = eff > 0 ? (yearlyTwd / eff * 100) : 0;
 
-  fundResult = { invest, eff, units, monthlyUsd, monthlyTwd, yearlyTwd, yieldPct };
+  fundResult = { invest, eff, units, monthlyUsd, monthlyTwd, yearlyTwd, yieldPct, details };
 
   document.getElementById('fund-fee-info').textContent =
     `實際投入 TWD ${fmt(eff)}（投入 ${wan} 萬元，扣除手續費 TWD ${fmt(invest*feeRate)}）`;
+
+  const bd = document.getElementById('fund-breakdown');
+  if (details.length > 1) {
+    bd.style.display = 'block';
+    document.getElementById('fund-breakdown-table').innerHTML = details.map(d => `<tr>
+      <td>${d.name}</td><td>${d.ratio}%</td><td>${fmt(d.allocTwd)}</td><td>${d.nav}</td>
+      <td>${fmt(d.units,2)}</td><td>${d.dist}</td><td>${fmt(d.monthlyTwd)}</td><td>${fmt(d.yieldPct,2)}%</td>
+    </tr>`).join('') + `<tr style="font-weight:700;">
+      <td>合計</td><td>100%</td><td>${fmt(eff)}</td><td>—</td><td>—</td><td>—</td><td>${fmt(monthlyTwd)}</td><td>${fmt(yieldPct,2)}%</td>
+    </tr>`;
+  } else {
+    bd.style.display = 'none';
+  }
 
   renderFundCashflow();
 
@@ -710,15 +848,23 @@ function renderFundCashflow() {
   const amortMonthly = mortgageAmortMonthly;
   const cashflowGrace = monthlyTwd - graceMonthly;
   const cashflowAmort = monthlyTwd - amortMonthly;
-  const navVal = parseFloat(document.getElementById('fundNav').value) || 0;
   const fxVal = parseFloat(document.getElementById('fundFxRate').value) || 0;
-  const distVal = parseFloat(document.getElementById('fundDist').value) || 0;
+  const fundDetails = fundResult.details || [];
+  const isMultiFund = fundDetails.length > 1;
+  const navVal = fundDetails.length ? fundDetails[0].nav : 0;
+  const distVal = fundDetails.length ? fundDetails[0].dist : 0;
+  const unitsLabel = isMultiFund ? `${fundDetails.length} 檔基金組合` : '可得單位數';
+  const unitsVal = isMultiFund ? `${fmt(fundResult.yieldPct,2)}%` : fmt(fundResult.units,2);
+  const unitsSub = isMultiFund ? '組合年化配息率' : `淨值 ${navVal}．匯率 ${fxVal}`;
+  const distDesc = isMultiFund
+    ? `配息以 ${fundDetails.map(d => `${d.name} ${d.ratio}%（每單位 ${d.dist} USD/月）`).join('、')}`
+    : `配息以每單位 ${distVal} USD/月`;
 
   const hasGrace = mortgageGraceYears > 0;
   const isInterestOnly = mortgageIsInterestOnly;
   document.getElementById('fund-metrics').innerHTML = `
     <div class="metric"><div class="m-label">💵 實際入帳</div><div class="m-val">${fmt(fundResult.eff)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">元（手續費已扣）</div></div>
-    <div class="metric"><div class="m-label">📦 可得單位數</div><div class="m-val">${fmt(fundResult.units,2)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">淨值 ${navVal}．匯率 ${fxVal}</div></div>
+    <div class="metric"><div class="m-label">📦 ${unitsLabel}</div><div class="m-val">${unitsVal}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">${unitsSub}</div></div>
     <div class="metric"><div class="m-label">💰 月配息</div><div class="m-val">${fmt(monthlyTwd)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">元/月</div></div>
     ${isInterestOnly ? `
     <div class="metric"><div class="m-label">💰 月現金流（只繳息）</div><div class="m-val" style="color:${cashflowGrace>=0?'#1a8a3c':'#d0392b'};">${cashflowGrace>=0?'+':''}${fmt(cashflowGrace)}</div><div style="font-size:11px;color:#86868b;margin-top:4px;">配息－月息 ${fmt(graceMonthly)}（理財型房貸，全期固定）</div></div>
@@ -731,8 +877,8 @@ function renderFundCashflow() {
   `;
 
   document.getElementById('fund-summary').textContent = isInterestOnly
-    ? `配息以每單位 ${distVal} USD/月、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月息。本試算為「理財型房貸」，全期只繳息、不攤還本金，月現金流在整個貸款期間維持固定（到期本金整筆到期）。配息非保證，實際依市場波動，僅供規劃參考。`
-    : `配息以每單位 ${distVal} USD/月、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月還款。配息非保證，實際依市場波動，僅供規劃參考。`;
+    ? `${distDesc}、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月息。本試算為「理財型房貸」，全期只繳息、不攤還本金，月現金流在整個貸款期間維持固定（到期本金整筆到期）。配息非保證，實際依市場波動，僅供規劃參考。`
+    : `${distDesc}、匯率 1 USD = ${fxVal} TWD 估算；現金流 = 月配息－房貸月還款。配息非保證，實際依市場波動，僅供規劃參考。`;
 
   const birthVal = document.getElementById('loanBirthdate').value;
   const baseAge = computeAgeFromBirthdate(birthVal);
@@ -1315,7 +1461,7 @@ function renderPolicyResults(data, product, rate) {
   if (typeof renderSummary === 'function') renderSummary();
 }
 
-buildFundOptions();
+addFundBlock();
 fetchFundLiveRate();
 updateAgeHint();
 buildPolicyOptions();
