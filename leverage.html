@@ -332,6 +332,41 @@
           </div>
         </div>
       </div>
+      <div class="mode-tabs" style="margin-bottom:12px;">
+        <button class="mode-tab active" id="tab-fundtype-normal" onclick="switchFundType('normal')">💰 一般配息基金</button>
+        <button class="mode-tab" id="tab-fundtype-uos" onclick="switchFundType('uos')">🛡️ UOS（投資型壽險）</button>
+      </div>
+      <div class="field" id="fund-uos-field" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #f0f0f2;">
+        <div class="grid3">
+          <div class="field">
+            <label>被保險人性別</label>
+            <select id="fundUosGender" onchange="onFundUosChange()">
+              <option value="F" selected>女</option>
+              <option value="M">男</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>保險年齡</label>
+            <div class="input-wrap">
+              <input type="number" id="fundUosAge" value="40" min="0" max="110" step="1" oninput="onFundUosChange()">
+              <span class="unit">歲</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>保額倍數（保額＝投入金額×倍數）</label>
+            <div class="input-wrap">
+              <input type="number" id="fundUosMultiple" value="2" step="0.01" oninput="onFundUosChange()">
+              <span class="unit">倍</span>
+            </div>
+            <div class="fee-info" id="fund-uos-mult-hint" style="margin-top:6px;"></div>
+          </div>
+        </div>
+        <div class="fee-info" id="fund-uos-cost-info" style="margin-top:10px;"></div>
+        <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
+          ＊保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
+          為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
+        </div>
+      </div>
       <div id="fund-ratio-total" class="ratio-total"></div>
       <div id="fund-blocks"></div>
       <button class="add-btn" type="button" onclick="addFundBlock()">＋ 新增基金</button>
@@ -489,6 +524,66 @@ const FUND_OPTIONS = [
   { name:"MLE24", label:"MLE24｜貝萊德世界科技基金", nav:17.22,  dist:0.162 },
 ];
 
+// UOS（富邦人壽真鑫富變額壽險 甲型/UOSA）危險保額成本率表與保額倍數表
+// 來源：UOS-真鑫富建議書V1.0-1151211.xlsx（COI 工作表／DATA 工作表），年齡 0~110 歲
+// 僅涵蓋甲型（UOSA，死亡給付＝固定保額）；乙型（UOSB）尚未建置。
+const UOS_COI_MALE = [0.27,0.16,0.14,0.12,0.1,0.1,0.09,0.09,0.1,0.1,0.1,0.11,0.13,0.15,0.19,0.25,0.28,0.32,0.34,0.36,0.36,0.37,0.38,0.39,0.39,0.41,0.42,0.43,0.45,0.47,0.55,0.58,0.62,0.67,0.73,0.81,0.89,0.97,1.06,1.16,1.27,1.39,1.51,1.64,1.78,2.01,2.17,2.34,2.52,2.71,2.89,3.1,3.32,3.56,3.82,4.22,4.51,4.84,5.19,5.57,6.22,6.67,7.18,7.74,8.37,9.39,10.19,11.12,12.18,13.36,15.42,16.86,18.43,20.14,22.02,23.9,26.17,28.66,31.41,34.4,37.65,41.15,44.93,49.04,53.53,58.46,63.9,69.89,76.25,82.96,90.68,99.6,108.45,118.1,128.61,140.07,152.57,166.19,181.04,197.23,214.87,233.56,252.82,273.28,294.95,317.8,352.52,390.26,427.12,465.49,833.33];   // 男性，每千元保額年繳費率（‰）
+const UOS_COI_FEMALE = [0.21,0.12,0.1,0.09,0.08,0.07,0.07,0.07,0.06,0.06,0.06,0.06,0.06,0.07,0.08,0.11,0.12,0.13,0.14,0.15,0.15,0.16,0.16,0.17,0.17,0.2,0.21,0.22,0.23,0.24,0.26,0.28,0.3,0.32,0.34,0.37,0.4,0.43,0.46,0.5,0.55,0.59,0.64,0.69,0.74,0.85,0.91,0.98,1.05,1.13,1.19,1.27,1.37,1.46,1.56,1.8,1.92,2.06,2.22,2.41,2.77,3,3.27,3.57,3.91,4.67,5.12,5.66,6.27,6.97,8.1,9,10.04,11.21,12.54,13.61,15.26,17.12,19.18,21.47,23.99,26.76,29.82,33.22,37.01,41.28,46.09,51.51,57.6,64.4,71.99,80.42,89.76,100.11,111.53,124.14,138.04,153.31,170.05,188.36,208.32,229.99,253.43,278.66,305.67,334.39,374.03,415.61,463.77,516.22,833.33];   // 女性，每千元保額年繳費率（‰）
+const UOS_MULT_LO = [3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02];   // 保額/保費 倍數下限（甲型，不分性別）
+const UOS_MULT_HI = [3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,1.1,1.1,1.1,1.1,1.1,1.1,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0];   // 保額/保費 倍數上限（甲型，不分性別）
+
+function uosClampAge(age) { return Math.max(0, Math.min(UOS_COI_MALE.length-1, Math.round(age)||0)); }
+function uosMultRange(age) {
+  const a = uosClampAge(age);
+  return [UOS_MULT_LO[a], UOS_MULT_HI[a]];
+}
+function uosCoiRate(gender, age) {
+  const a = uosClampAge(age);
+  return (gender === 'M' ? UOS_COI_MALE : UOS_COI_FEMALE)[a];
+}
+
+// premNative：UOS 躉繳保費（台幣元）｜accountValueNative：用來估算淨危險保額的帳戶價值（本試算採「實際投入金額」為估算基礎）
+function computeFundUosCost(premNative, accountValueNative) {
+  const gender = document.getElementById('fundUosGender').value;
+  const age = parseFloat(document.getElementById('fundUosAge').value) || 0;
+  const [lo, hi] = uosMultRange(age);
+  let multiple = parseFloat(document.getElementById('fundUosMultiple').value) || 0;
+  if (multiple < lo) multiple = lo;
+  if (multiple > hi) multiple = hi;
+  const faceAmount = Math.round(premNative * multiple);
+  const naar = Math.max(faceAmount - accountValueNative, 0);
+  const annualRatePerMille = uosCoiRate(gender, age);
+  const annualCoi = naar / 1000 * annualRatePerMille;
+  const monthlyCoi = annualCoi / 12;
+  return { gender, age, multiple, lo, hi, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
+}
+
+let fundProductType = 'normal'; // 'normal'（一般配息基金，行為與原本相同）｜'uos'（投資型壽險，扣除保險成本）
+function switchFundType(type) {
+  fundProductType = type;
+  document.getElementById('tab-fundtype-normal').classList.toggle('active', type==='normal');
+  document.getElementById('tab-fundtype-uos').classList.toggle('active', type==='uos');
+  document.getElementById('fund-uos-field').style.display = type==='uos' ? '' : 'none';
+  updateFundUosCostInfo();
+}
+
+function onFundUosChange() { updateFundUosCostInfo(); }
+
+function updateFundUosCostInfo() {
+  if (fundProductType !== 'uos') return;
+  const age = parseFloat(document.getElementById('fundUosAge').value) || 0;
+  const [lo, hi] = uosMultRange(age);
+  document.getElementById('fund-uos-mult-hint').textContent = `此年齡允許倍數範圍：${lo}～${hi} 倍`;
+  const wan = parseFloat(document.getElementById('fundInvest').value) || 0;
+  const feeRate = (parseFloat(document.getElementById('fundFeePct').value) || 0) / 100;
+  const invest = wan * 10000;
+  const eff = invest * (1 - feeRate);
+  const uos = computeFundUosCost(invest, eff);
+  document.getElementById('fund-uos-cost-info').innerHTML =
+    `保額 TWD ${fmt(uos.faceAmount)}（投入金額 × ${uos.multiple.toFixed(2)} 倍）｜淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
+    `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除`;
+}
+
 function fmt(n, dec=0) {
   const factor = Math.pow(10, dec);
   return (Math.round(n * factor) / factor).toLocaleString('zh-TW', {minimumFractionDigits:dec, maximumFractionDigits:dec});
@@ -640,6 +735,7 @@ function getDefaultFundFeeRate(wan) {
 function onFundInvestChange() {
   const wan = parseFloat(document.getElementById('fundInvest').value) || 0;
   document.getElementById('fundFeePct').value = getDefaultFundFeeRate(wan);
+  updateFundUosCostInfo();
 }
 
 // 配息基金可新增多檔：第 1 檔預設 100%；新增第 2 檔起顯示「配置比例」欄位（總和需等於 100%），樣式同配息計算機的「基金組合試算」。
@@ -799,25 +895,40 @@ function calcFund() {
              yieldPct: allocTwd > 0 ? (monthlyTwd * 12 / allocTwd * 100) : 0 };
   });
   const units = details.reduce((s, d) => s + d.units, 0);
-  const monthlyUsd = details.reduce((s, d) => s + d.monthlyUsd, 0);
-  const monthlyTwd = monthlyUsd * fxRate;
+  const monthlyUsdGross = details.reduce((s, d) => s + d.monthlyUsd, 0);
+  const monthlyTwdGross = monthlyUsdGross * fxRate;
+  const yearlyTwdGross = monthlyTwdGross * 12;
+  const yieldPctGross = eff > 0 ? (yearlyTwdGross / eff * 100) : 0;
+
+  const uos = fundProductType === 'uos' ? computeFundUosCost(invest, eff) : null;
+  const uosMonthlyCoi = uos ? uos.monthlyCoi : 0;
+  const monthlyTwd = monthlyTwdGross - uosMonthlyCoi;
+  const monthlyUsd = fxRate ? monthlyTwd / fxRate : monthlyUsdGross;
   const yearlyTwd = monthlyTwd * 12;
   const yieldPct = eff > 0 ? (yearlyTwd / eff * 100) : 0;
 
-  fundResult = { invest, eff, units, monthlyUsd, monthlyTwd, yearlyTwd, yieldPct, details };
+  fundResult = { invest, eff, units, monthlyUsd, monthlyTwd, yearlyTwd, yieldPct, details, uos };
 
-  document.getElementById('fund-fee-info').textContent =
-    `實際投入 TWD ${fmt(eff)}（投入 ${wan} 萬元，扣除手續費 TWD ${fmt(invest*feeRate)}）`;
+  document.getElementById('fund-fee-info').innerHTML = uos
+    ? `實際投入 TWD ${fmt(eff)}（投入 ${wan} 萬元，扣除手續費 TWD ${fmt(invest*feeRate)}）｜保額 TWD ${fmt(uos.faceAmount)}｜<b>月保險成本 TWD ${fmt(Math.round(uosMonthlyCoi))}</b>（已從下方月配息扣除）`
+    : `實際投入 TWD ${fmt(eff)}（投入 ${wan} 萬元，扣除手續費 TWD ${fmt(invest*feeRate)}）`;
 
   const bd = document.getElementById('fund-breakdown');
   if (details.length > 1) {
     bd.style.display = 'block';
-    document.getElementById('fund-breakdown-table').innerHTML = details.map(d => `<tr>
+    let rows = details.map(d => `<tr>
       <td>${d.name}</td><td>${d.ratio}%</td><td>${fmt(d.allocTwd)}</td><td>${d.nav}</td>
       <td>${fmt(d.units,2)}</td><td>${d.dist}</td><td>${fmt(d.monthlyTwd)}</td><td>${fmt(d.yieldPct,2)}%</td>
     </tr>`).join('') + `<tr style="font-weight:700;">
-      <td>合計</td><td>100%</td><td>${fmt(eff)}</td><td>—</td><td>—</td><td>—</td><td>${fmt(monthlyTwd)}</td><td>${fmt(yieldPct,2)}%</td>
+      <td>合計</td><td>100%</td><td>${fmt(eff)}</td><td>—</td><td>—</td><td>—</td><td>${fmt(monthlyTwdGross)}</td><td>${fmt(yieldPctGross,2)}%</td>
     </tr>`;
+    if (uos) {
+      rows += `<tr><td colspan="6" style="text-align:right;color:#86868b;font-size:13px;">UOS 月保險成本</td><td colspan="2" style="color:#c0392b;">－ TWD ${fmt(Math.round(uosMonthlyCoi))}</td></tr>`;
+      rows += `<tr style="font-weight:700;background:#eef6ff;">
+        <td>淨配息合計</td><td>100%</td><td>${fmt(eff)}</td><td>—</td><td>—</td><td>—</td><td>${fmt(monthlyTwd)}</td><td>${fmt(yieldPct,2)}%</td>
+      </tr>`;
+    }
+    document.getElementById('fund-breakdown-table').innerHTML = rows;
   } else {
     bd.style.display = 'none';
   }
