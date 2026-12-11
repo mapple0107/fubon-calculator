@@ -250,7 +250,7 @@
     </div>
     <div class="field" id="uos-insurance-field" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid #f0f0f2;">
       <label style="margin-bottom:8px; display:block;">UOS 保障設定（影響保險成本試算）</label>
-      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr;">
+      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr;">
         <div class="field">
           <label>被保險人性別</label>
           <select id="uosGender" onchange="onUosChange()">
@@ -265,12 +265,20 @@
           </div>
           <div class="fee-info" id="uos-age-hint" style="margin-top:6px;"></div>
         </div>
+        <div class="field">
+          <label>保額</label>
+          <div class="input-wrap">
+            <input type="number" id="uosFaceAmount" value="0" step="10000" oninput="onUosFaceAmountChange()">
+            <span class="unit">TWD</span>
+          </div>
+          <div class="fee-info" id="uos-face-range-hint" style="margin-top:6px;"></div>
+        </div>
       </div>
       <div class="fee-info" id="uos-cost-info" style="margin-top:10px;"></div>
       <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
-        ＊保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
-        保額採該保險年齡允許之最高倍數計算（與官方建議書範例一致），為保單起始時點之靜態概算，
-        非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
+        ＊保額請依建議書核定之範圍自行輸入；上方僅依保費與保險年齡試算允許範圍供參考。
+        保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
+        為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
       </div>
     </div>
   </div>
@@ -378,22 +386,31 @@ function computeInsuranceAge(birthVal) {
   return daysSince >= 183 ? age + 1 : age;
 }
 
+let uosFaceAmountEdited = false; // 使用者是否已手動輸入保額；未手動輸入前，保額預設帶入允許範圍上限供參考
+
 // premNative：UOS 躉繳保費（台幣元）｜accountValueNative：用來估算淨危險保額的帳戶價值（本試算採「實際投入金額」為估算基礎）
-// 保額固定採該保險年齡允許之「最高倍數」計算（即保額＝保費×倍數上限），不提供手動調整倍數的選項。
+// 保額由使用者依建議書核定金額自行輸入；此處僅依保費與保險年齡試算允許範圍供參考與超出範圍提醒，不自動代入或限制。
 function computeUosCost(premNative, accountValueNative) {
   const gender = document.getElementById('uosGender').value;
   const age = computeInsuranceAge(document.getElementById('uosBirthdate').value) ?? 40;
   const [lo, hi] = uosMultRange(age);
-  const multiple = hi;
-  const faceAmount = Math.round(premNative * multiple);
+  const loAmt = Math.round(premNative * lo);
+  const hiAmt = Math.round(premNative * hi);
+  const faceAmount = parseFloat(document.getElementById('uosFaceAmount').value) || 0;
   const naar = Math.max(faceAmount - accountValueNative, 0);
   const annualRatePerMille = uosCoiRate(gender, age);
   const annualCoi = naar / 1000 * annualRatePerMille;
   const monthlyCoi = annualCoi / 12;
-  return { gender, age, multiple, lo, hi, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
+  return { gender, age, lo, hi, loAmt, hiAmt, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
 }
 
 function onUosChange() {
+  updateUosCostInfo();
+  calcCompare();
+}
+
+function onUosFaceAmountChange() {
+  uosFaceAmountEdited = true;
   updateUosCostInfo();
   calcCompare();
 }
@@ -406,10 +423,22 @@ function updateUosCostInfo() {
   const rate = getFeeRate(wan);
   const premNative = wan * 10000;
   const effNative = premNative * (1 - rate);
+  const [lo, hi] = uosMultRange(age ?? 40);
+  const loAmt = Math.round(premNative * lo);
+  const hiAmt = Math.round(premNative * hi);
+  if (!uosFaceAmountEdited) {
+    document.getElementById('uosFaceAmount').value = hiAmt;
+  }
+  document.getElementById('uos-face-range-hint').innerHTML = `允許範圍：TWD ${fmt(loAmt)} ～ TWD ${fmt(hiAmt)}`;
   const uos = computeUosCost(premNative, effNative);
+  const outOfRange = uos.faceAmount < loAmt || uos.faceAmount > hiAmt;
+  const rangeWarning = outOfRange
+    ? `<br><span style="color:#ff3b30;">⚠ 您輸入的保額超出此保費與保險年齡允許範圍（TWD ${fmt(loAmt)} ～ TWD ${fmt(hiAmt)}），請依建議書核定金額調整</span>`
+    : '';
   document.getElementById('uos-cost-info').innerHTML =
-    `保額 TWD ${fmt(uos.faceAmount)}（保費 × ${uos.multiple.toFixed(2)} 倍）｜淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
-    `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除`;
+    `淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
+    `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除` +
+    rangeWarning;
 }
 
 let allocSeq = 0, compareSeq = 0;

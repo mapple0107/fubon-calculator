@@ -337,7 +337,7 @@
         <button class="mode-tab" id="tab-fundtype-uos" onclick="switchFundType('uos')">🛡️ UOS（投資型壽險）</button>
       </div>
       <div class="field" id="fund-uos-field" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #f0f0f2;">
-        <div class="grid3" style="grid-template-columns: 1fr 1fr;">
+        <div class="grid3" style="grid-template-columns: 1fr 1fr 1fr;">
           <div class="field">
             <label>被保險人性別</label>
             <select id="fundUosGender" onchange="onFundUosChange()">
@@ -352,12 +352,20 @@
             </div>
             <div class="fee-info" id="fund-uos-age-hint" style="margin-top:6px;"></div>
           </div>
+          <div class="field">
+            <label>保額</label>
+            <div class="input-wrap">
+              <input type="number" id="fundUosFaceAmount" value="0" step="10000" oninput="onFundUosFaceAmountChange()">
+              <span class="unit">TWD</span>
+            </div>
+            <div class="fee-info" id="fund-uos-face-range-hint" style="margin-top:6px;"></div>
+          </div>
         </div>
         <div class="fee-info" id="fund-uos-cost-info" style="margin-top:10px;"></div>
         <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
-          ＊保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
-          保額採該保險年齡允許之最高倍數計算（與官方建議書範例一致），為保單起始時點之靜態概算，
-          非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
+          ＊保額請依建議書核定之範圍自行輸入；上方僅依投入金額與保險年齡試算允許範圍供參考。
+          保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
+          為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
         </div>
       </div>
       <div id="fund-ratio-total" class="ratio-total"></div>
@@ -552,19 +560,22 @@ function computeUosInsuranceAge(birthVal) {
   return daysSince >= 183 ? age + 1 : age;
 }
 
+let fundUosFaceAmountEdited = false; // 使用者是否已手動輸入保額；未手動輸入前，保額預設帶入允許範圍上限供參考
+
 // premNative：UOS 躉繳保費（台幣元）｜accountValueNative：用來估算淨危險保額的帳戶價值（本試算採「實際投入金額」為估算基礎）
-// 保額固定採該保險年齡允許之「最高倍數」計算（即保額＝投入金額×倍數上限），不提供手動調整倍數的選項。
+// 保額由使用者依建議書核定金額自行輸入；此處僅依投入金額與保險年齡試算允許範圍供參考與超出範圍提醒，不自動代入或限制。
 function computeFundUosCost(premNative, accountValueNative) {
   const gender = document.getElementById('fundUosGender').value;
   const age = computeUosInsuranceAge(document.getElementById('fundUosBirthdate').value) ?? 40;
   const [lo, hi] = uosMultRange(age);
-  const multiple = hi;
-  const faceAmount = Math.round(premNative * multiple);
+  const loAmt = Math.round(premNative * lo);
+  const hiAmt = Math.round(premNative * hi);
+  const faceAmount = parseFloat(document.getElementById('fundUosFaceAmount').value) || 0;
   const naar = Math.max(faceAmount - accountValueNative, 0);
   const annualRatePerMille = uosCoiRate(gender, age);
   const annualCoi = naar / 1000 * annualRatePerMille;
   const monthlyCoi = annualCoi / 12;
-  return { gender, age, multiple, lo, hi, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
+  return { gender, age, lo, hi, loAmt, hiAmt, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
 }
 
 let fundProductType = 'normal'; // 'normal'（一般配息基金，行為與原本相同）｜'uos'（投資型壽險，扣除保險成本）
@@ -578,6 +589,11 @@ function switchFundType(type) {
 
 function onFundUosChange() { updateFundUosCostInfo(); }
 
+function onFundUosFaceAmountChange() {
+  fundUosFaceAmountEdited = true;
+  updateFundUosCostInfo();
+}
+
 function updateFundUosCostInfo() {
   if (fundProductType !== 'uos') return;
   const age = computeUosInsuranceAge(document.getElementById('fundUosBirthdate').value);
@@ -586,10 +602,22 @@ function updateFundUosCostInfo() {
   const feeRate = (parseFloat(document.getElementById('fundFeePct').value) || 0) / 100;
   const invest = wan * 10000;
   const eff = invest * (1 - feeRate);
+  const [lo, hi] = uosMultRange(age ?? 40);
+  const loAmt = Math.round(invest * lo);
+  const hiAmt = Math.round(invest * hi);
+  if (!fundUosFaceAmountEdited) {
+    document.getElementById('fundUosFaceAmount').value = hiAmt;
+  }
+  document.getElementById('fund-uos-face-range-hint').innerHTML = `允許範圍：TWD ${fmt(loAmt)} ～ TWD ${fmt(hiAmt)}`;
   const uos = computeFundUosCost(invest, eff);
+  const outOfRange = uos.faceAmount < loAmt || uos.faceAmount > hiAmt;
+  const rangeWarning = outOfRange
+    ? `<br><span style="color:#ff3b30;">⚠ 您輸入的保額超出此投入金額與保險年齡允許範圍（TWD ${fmt(loAmt)} ～ TWD ${fmt(hiAmt)}），請依建議書核定金額調整</span>`
+    : '';
   document.getElementById('fund-uos-cost-info').innerHTML =
-    `保額 TWD ${fmt(uos.faceAmount)}（投入金額 × ${uos.multiple.toFixed(2)} 倍）｜淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
-    `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除`;
+    `淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
+    `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除` +
+    rangeWarning;
 }
 
 function fmt(n, dec=0) {
