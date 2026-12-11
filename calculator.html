@@ -254,6 +254,43 @@
         保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
         為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
       </div>
+
+      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-top:16px; padding-top:14px; border-top:1px solid #f0f0f2;">
+        <div class="field">
+          <label>假設投資報酬率</label>
+          <div class="input-wrap">
+            <input type="number" id="uosReturnPct" value="6" step="0.1" oninput="onUosProjectionChange()">
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>保額自動調整批註（VU15）</label>
+          <select id="uosVu15" onchange="onUosProjectionChange()">
+            <option value="off" selected>否</option>
+            <option value="on">是</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>試算年數</label>
+          <div class="input-wrap">
+            <input type="number" id="uosProjectYears" value="20" step="1" min="1" max="60" oninput="onUosProjectionChange()">
+            <span class="unit">年</span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px; overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th style="text-align:left;">保單年度</th><th>保險年齡</th><th>保額</th><th>淨危險保額</th><th>當年保險成本</th><th>帳戶價值（年底）</th></tr>
+          </thead>
+          <tbody id="uos-projection-table"></tbody>
+        </table>
+      </div>
+      <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
+        ＊年度模擬為簡化試算：帳戶價值僅依「假設投資報酬率」按月複利成長，並逐月扣除保險成本，不考慮其他保單費用或提領；
+        保單年度以今天為起點每滿12個月計一年，與實際保單週年可能有出入。VU15 批註為「是」時，保額採「帳戶價值 × 該保險年齡最低倍數」
+        與原保額兩者取大（只會調高、不會調低）；批註為「否」時保額維持原始核定數字不變。正式數字請以官方建議書為準。
+      </div>
     </div>
     <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr;">
       <div class="field">
@@ -445,6 +482,55 @@ function updateUosCostInfo() {
     `淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
     `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除` +
     rangeWarning;
+  renderUosProjection(uos, effNative);
+}
+
+function onUosProjectionChange() {
+  updateUosCostInfo();
+}
+
+// 年度模擬（簡化假設）：帳戶價值僅依假設投資報酬率按月複利成長，再逐月扣除保險成本；不考慮其他保單費用或提領。
+// vu15On 為 true 時，每月比較「帳戶價值 × 該保險年齡最低倍數（uosMultRange 的 lo）」與目前保額，取較大者（只升不降）。
+function computeUosProjection(effNative, faceAmountInit, startAge, gender, annualReturnPct, vu15On, years) {
+  const monthlyReturn = (annualReturnPct / 100) / 12;
+  let accountValue = effNative;
+  let age = startAge;
+  let faceAmount = faceAmountInit;
+  const rows = [];
+  for (let year = 1; year <= years; year++) {
+    let yearCoi = 0;
+    for (let m = 0; m < 12; m++) {
+      accountValue *= (1 + monthlyReturn);
+      if (vu15On) {
+        const [lo] = uosMultRange(age);
+        const minRequired = accountValue * lo;
+        if (minRequired > faceAmount) faceAmount = minRequired;
+      }
+      const naar = Math.max(faceAmount - accountValue, 0);
+      const rate = uosCoiRate(gender, age);
+      const monthlyCoi = naar / 1000 * rate / 12;
+      accountValue -= monthlyCoi;
+      yearCoi += monthlyCoi;
+    }
+    age += 1;
+    rows.push({ year, age, faceAmount, naar: Math.max(faceAmount - accountValue, 0), yearCoi, accountValue });
+    if (age >= 110) break;
+  }
+  return rows;
+}
+
+function renderUosProjection(uos, effNative) {
+  const tbody = document.getElementById('uos-projection-table');
+  if (!tbody) return;
+  const returnPct = parseFloat(document.getElementById('uosReturnPct').value) || 0;
+  const vu15On = document.getElementById('uosVu15').value === 'on';
+  let years = parseInt(document.getElementById('uosProjectYears').value, 10) || 20;
+  years = Math.max(1, Math.min(60, years));
+  const rows = computeUosProjection(effNative, uos.faceAmount, uos.age, uos.gender, returnPct, vu15On, years);
+  tbody.innerHTML = rows.map(r =>
+    `<tr><td style="text-align:left;">${r.year}</td><td>${r.age}</td><td>TWD ${fmt(Math.round(r.faceAmount))}</td>` +
+    `<td>TWD ${fmt(Math.round(r.naar))}</td><td>TWD ${fmt(Math.round(r.yearCoi))}</td><td>TWD ${fmt(Math.round(r.accountValue))}</td></tr>`
+  ).join('');
 }
 
 let allocSeq = 0, compareSeq = 0;
