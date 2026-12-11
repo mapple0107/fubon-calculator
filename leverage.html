@@ -337,7 +337,7 @@
         <button class="mode-tab" id="tab-fundtype-uos" onclick="switchFundType('uos')">🛡️ UOS（投資型壽險）</button>
       </div>
       <div class="field" id="fund-uos-field" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid #f0f0f2;">
-        <div class="grid3">
+        <div class="grid3" style="grid-template-columns: 1fr 1fr;">
           <div class="field">
             <label>被保險人性別</label>
             <select id="fundUosGender" onchange="onFundUosChange()">
@@ -346,25 +346,18 @@
             </select>
           </div>
           <div class="field">
-            <label>保險年齡</label>
+            <label>出生年月日</label>
             <div class="input-wrap">
-              <input type="number" id="fundUosAge" value="40" min="0" max="110" step="1" oninput="onFundUosChange()">
-              <span class="unit">歲</span>
+              <input type="date" id="fundUosBirthdate" value="1986-01-01" onchange="onFundUosChange()">
             </div>
-          </div>
-          <div class="field">
-            <label>保額倍數（保額＝投入金額×倍數）</label>
-            <div class="input-wrap">
-              <input type="number" id="fundUosMultiple" value="2" step="0.01" oninput="onFundUosChange()">
-              <span class="unit">倍</span>
-            </div>
-            <div class="fee-info" id="fund-uos-mult-hint" style="margin-top:6px;"></div>
+            <div class="fee-info" id="fund-uos-age-hint" style="margin-top:6px;"></div>
           </div>
         </div>
         <div class="fee-info" id="fund-uos-cost-info" style="margin-top:10px;"></div>
         <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
           ＊保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
-          為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
+          保額採該保險年齡允許之最高倍數計算（與官方建議書範例一致），為保單起始時點之靜態概算，
+          非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
         </div>
       </div>
       <div id="fund-ratio-total" class="ratio-total"></div>
@@ -542,14 +535,30 @@ function uosCoiRate(gender, age) {
   return (gender === 'M' ? UOS_COI_MALE : UOS_COI_FEMALE)[a];
 }
 
+// 保險業通用的「保險年齡」：以足歲為基礎，若已超過上一個生日滿半年（183 天），則保險年齡 +1。
+function computeUosInsuranceAge(birthVal) {
+  if (!birthVal) return null;
+  const birth = new Date(birthVal);
+  if (isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const beforeBirthday = (today.getMonth() < birth.getMonth()) ||
+    (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate());
+  if (beforeBirthday) age -= 1;
+  if (age < 0) return null;
+  let lastBirthday = new Date(today.getFullYear(), birth.getMonth(), birth.getDate());
+  if (lastBirthday > today) lastBirthday = new Date(today.getFullYear() - 1, birth.getMonth(), birth.getDate());
+  const daysSince = Math.floor((today - lastBirthday) / 86400000);
+  return daysSince >= 183 ? age + 1 : age;
+}
+
 // premNative：UOS 躉繳保費（台幣元）｜accountValueNative：用來估算淨危險保額的帳戶價值（本試算採「實際投入金額」為估算基礎）
+// 保額固定採該保險年齡允許之「最高倍數」計算（即保額＝投入金額×倍數上限），不提供手動調整倍數的選項。
 function computeFundUosCost(premNative, accountValueNative) {
   const gender = document.getElementById('fundUosGender').value;
-  const age = parseFloat(document.getElementById('fundUosAge').value) || 0;
+  const age = computeUosInsuranceAge(document.getElementById('fundUosBirthdate').value) ?? 40;
   const [lo, hi] = uosMultRange(age);
-  let multiple = parseFloat(document.getElementById('fundUosMultiple').value) || 0;
-  if (multiple < lo) multiple = lo;
-  if (multiple > hi) multiple = hi;
+  const multiple = hi;
   const faceAmount = Math.round(premNative * multiple);
   const naar = Math.max(faceAmount - accountValueNative, 0);
   const annualRatePerMille = uosCoiRate(gender, age);
@@ -571,9 +580,8 @@ function onFundUosChange() { updateFundUosCostInfo(); }
 
 function updateFundUosCostInfo() {
   if (fundProductType !== 'uos') return;
-  const age = parseFloat(document.getElementById('fundUosAge').value) || 0;
-  const [lo, hi] = uosMultRange(age);
-  document.getElementById('fund-uos-mult-hint').textContent = `此年齡允許倍數範圍：${lo}～${hi} 倍`;
+  const age = computeUosInsuranceAge(document.getElementById('fundUosBirthdate').value);
+  document.getElementById('fund-uos-age-hint').textContent = age === null ? '請選擇出生年月日' : `保險年齡：${age} 歲`;
   const wan = parseFloat(document.getElementById('fundInvest').value) || 0;
   const feeRate = (parseFloat(document.getElementById('fundFeePct').value) || 0) / 100;
   const invest = wan * 10000;
