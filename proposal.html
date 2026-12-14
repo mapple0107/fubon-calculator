@@ -1843,13 +1843,10 @@
       const first = key => ((data.tables[key] || {}).rows || []).find(r => r.survival_total > 0 || r.survival_benefit > 0);
       const g = first('zero_possible') || first('most_likely');
       const m = first('most_likely');
-      const mRows = ((data.tables.most_likely || {}).rows || []).filter(r => r.policy_year !== '' && r.policy_year != null);
-      const last = mRows[mRows.length - 1];
-      const matVal = last ? (last.total_cash_value ?? last.cash_value) : null;
       const twdNote = v => pfaLastCalc.rate ? `<div class="note">≈ 台幣 ${twdWan(v)} 萬</div>` : '';
       if (g || m) summaryEl.insertAdjacentHTML('beforeend', `
       <div class="summary-tile ret"><div class="label">開始領取</div><div class="value">${Math.round((m || g).age) + 1} 歲起<small>（第 ${Math.round((m || g).policy_year)} 保單年度末）</small></div></div>
-      ${matVal ? `<div class="summary-tile ret"><div class="label">滿期可領（含中分紅紅利）</div><div class="value">US$ ${fmtNum(matVal)}<small>（${Math.round(last.age)} 歲，第 ${Math.round(last.policy_year)} 保單年度末）</small></div>${twdNote(matVal)}</div>` : ''}`);
+      ${m ? `<div class="summary-tile ret"><div class="label">滿期可領（含中分紅紅利）</div><div class="value">US$ ${fmtNum(m.survival_total)}</div>${twdNote(m.survival_total)}</div>` : ''}`);
     }
 
     const tabsEl = document.getElementById('pfa-scenario-tabs');
