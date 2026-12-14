@@ -224,7 +224,14 @@
     </div>
     <div class="field" id="uos-insurance-field" style="display:none; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid #f0f0f2;">
       <label style="margin-bottom:8px; display:block;">UOS 保障設定（影響保險成本試算）</label>
-      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+        <div class="field">
+          <label>型別</label>
+          <select id="uosType" onchange="onUosTypeChange()">
+            <option value="A" selected>甲型（身故給付取高）</option>
+            <option value="B">乙型（保額＋帳戶價值）</option>
+          </select>
+        </div>
         <div class="field">
           <label>被保險人性別</label>
           <select id="uosGender" onchange="onUosChange()">
@@ -251,7 +258,8 @@
       <div class="fee-info" id="uos-cost-info" style="margin-top:10px;"></div>
       <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
         ＊保額請依建議書核定之範圍自行輸入；上方僅依保費與保險年齡試算允許範圍供參考。
-        保險成本（COI）依富邦人壽真鑫富變額壽險（UOSA甲型）費率表估算，以「實際投入金額」視為帳戶價值計算淨危險保額，
+        保險成本（COI）依富邦人壽真鑫富變額壽險費率表估算（甲乙型費率相同，費率為每萬元淨危險保額之月費率），以「實際投入金額」視為帳戶價值計算淨危險保額：
+        甲型＝保額－帳戶價值（不低於0），乙型＝保額（身故給付為保額＋帳戶價值）；
         為保單起始時點之靜態概算，非逐年動態試算（帳戶價值會隨時間變動），正式數字請以官方建議書為準。
       </div>
 
@@ -281,8 +289,9 @@
       </div>
       <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
         ＊年度模擬為簡化試算：帳戶價值不假設任何投資報酬，僅逐月扣除保險成本（COI）；
-        保單年度以今天為起點每滿12個月計一年，與實際保單週年可能有出入。VU15 批註為「是」時，保額採「帳戶價值 × 該保險年齡最低倍數」
-        與原保額兩者取大（只會調高、不會調低）；批註為「否」時保額維持原始核定數字不變。正式數字請以官方建議書為準。
+        保單年度以今天為起點每滿12個月計一年，與實際保單週年可能有出入。VU15 批註為「是」時，於保險年齡跨入新的最低比率級距時（31、41、51、61、71、91歲），
+        保額調整為「帳戶價值 × 新級距比率」（乙型為「比率－1」）與原保額兩者取小（只會調低、不會調高）；乙型於比率降至100%（91歲）時保額歸零。
+        批註為「否」時保額維持原始核定數字不變。正式數字請以官方建議書為準。
       </div>
     </div>
     <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr;">
@@ -383,16 +392,23 @@ const PERF_ORDER = ['一週','一個月','本月','本季','三個月','六個�
 
 // UOS（富邦人壽真鑫富變額壽險 甲型/UOSA）危險保額成本率表與保額倍數表
 // 來源：UOS-真鑫富建議書V1.0-1151211.xlsx（COI 工作表／DATA 工作表），年齡 0~110 歲
-// 僅涵蓋甲型（UOSA，死亡給付＝固定保額）；乙型（UOSB）尚未建置。
-const UOS_COI_MALE = [0.27,0.16,0.14,0.12,0.1,0.1,0.09,0.09,0.1,0.1,0.1,0.11,0.13,0.15,0.19,0.25,0.28,0.32,0.34,0.36,0.36,0.37,0.38,0.39,0.39,0.41,0.42,0.43,0.45,0.47,0.55,0.58,0.62,0.67,0.73,0.81,0.89,0.97,1.06,1.16,1.27,1.39,1.51,1.64,1.78,2.01,2.17,2.34,2.52,2.71,2.89,3.1,3.32,3.56,3.82,4.22,4.51,4.84,5.19,5.57,6.22,6.67,7.18,7.74,8.37,9.39,10.19,11.12,12.18,13.36,15.42,16.86,18.43,20.14,22.02,23.9,26.17,28.66,31.41,34.4,37.65,41.15,44.93,49.04,53.53,58.46,63.9,69.89,76.25,82.96,90.68,99.6,108.45,118.1,128.61,140.07,152.57,166.19,181.04,197.23,214.87,233.56,252.82,273.28,294.95,317.8,352.52,390.26,427.12,465.49,833.33];   // 男性，每千元保額年繳費率（‰）
-const UOS_COI_FEMALE = [0.21,0.12,0.1,0.09,0.08,0.07,0.07,0.07,0.06,0.06,0.06,0.06,0.06,0.07,0.08,0.11,0.12,0.13,0.14,0.15,0.15,0.16,0.16,0.17,0.17,0.2,0.21,0.22,0.23,0.24,0.26,0.28,0.3,0.32,0.34,0.37,0.4,0.43,0.46,0.5,0.55,0.59,0.64,0.69,0.74,0.85,0.91,0.98,1.05,1.13,1.19,1.27,1.37,1.46,1.56,1.8,1.92,2.06,2.22,2.41,2.77,3,3.27,3.57,3.91,4.67,5.12,5.66,6.27,6.97,8.1,9,10.04,11.21,12.54,13.61,15.26,17.12,19.18,21.47,23.99,26.76,29.82,33.22,37.01,41.28,46.09,51.51,57.6,64.4,71.99,80.42,89.76,100.11,111.53,124.14,138.04,153.31,170.05,188.36,208.32,229.99,253.43,278.66,305.67,334.39,374.03,415.61,463.77,516.22,833.33];   // 女性，每千元保額年繳費率（‰）
+// 甲型（UOSA）身故給付＝max(保額, 帳戶價值)；乙型（UOSB）身故給付＝保額＋帳戶價值。
+// 甲乙型 COI 費率完全相同；乙型保額倍數＝甲型倍數－1（建議書 DATA 工作表逐列比對確認）。
+// COI 費率單位：每萬元淨危險保額之「月」費率（建議書公式：月危險保費＝淨危險保額 × 費率 ÷ 10000）。
+const UOS_COI_MALE = [0.27,0.16,0.14,0.12,0.1,0.1,0.09,0.09,0.1,0.1,0.1,0.11,0.13,0.15,0.19,0.25,0.28,0.32,0.34,0.36,0.36,0.37,0.38,0.39,0.39,0.41,0.42,0.43,0.45,0.47,0.55,0.58,0.62,0.67,0.73,0.81,0.89,0.97,1.06,1.16,1.27,1.39,1.51,1.64,1.78,2.01,2.17,2.34,2.52,2.71,2.89,3.1,3.32,3.56,3.82,4.22,4.51,4.84,5.19,5.57,6.22,6.67,7.18,7.74,8.37,9.39,10.19,11.12,12.18,13.36,15.42,16.86,18.43,20.14,22.02,23.9,26.17,28.66,31.41,34.4,37.65,41.15,44.93,49.04,53.53,58.46,63.9,69.89,76.25,82.96,90.68,99.6,108.45,118.1,128.61,140.07,152.57,166.19,181.04,197.23,214.87,233.56,252.82,273.28,294.95,317.8,352.52,390.26,427.12,465.49,833.33];   // 男性，每萬元淨危險保額月費率
+const UOS_COI_FEMALE = [0.21,0.12,0.1,0.09,0.08,0.07,0.07,0.07,0.06,0.06,0.06,0.06,0.06,0.07,0.08,0.11,0.12,0.13,0.14,0.15,0.15,0.16,0.16,0.17,0.17,0.2,0.21,0.22,0.23,0.24,0.26,0.28,0.3,0.32,0.34,0.37,0.4,0.43,0.46,0.5,0.55,0.59,0.64,0.69,0.74,0.85,0.91,0.98,1.05,1.13,1.19,1.27,1.37,1.46,1.56,1.8,1.92,2.06,2.22,2.41,2.77,3,3.27,3.57,3.91,4.67,5.12,5.66,6.27,6.97,8.1,9,10.04,11.21,12.54,13.61,15.26,17.12,19.18,21.47,23.99,26.76,29.82,33.22,37.01,41.28,46.09,51.51,57.6,64.4,71.99,80.42,89.76,100.11,111.53,124.14,138.04,153.31,170.05,188.36,208.32,229.99,253.43,278.66,305.67,334.39,374.03,415.61,463.77,516.22,833.33];   // 女性，每萬元淨危險保額月費率
 const UOS_MULT_LO = [3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.9,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.6,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.4,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.1,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02];   // 保額/保費 倍數下限（甲型，不分性別）
 const UOS_MULT_HI = [3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,1.1,1.1,1.1,1.1,1.1,1.1,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,1.02,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0];   // 保額/保費 倍數上限（甲型，不分性別）
 
+// VU15 最低比率門檻（建議書 DATA 工作表「門檻」，甲乙型相同；乙型使用時減 1）
+const UOS_VU15_THRESHOLD = (age) => age <= 30 ? 1.9 : age <= 40 ? 1.6 : age <= 50 ? 1.4 : age <= 60 ? 1.2 : age <= 70 ? 1.1 : age <= 90 ? 1.02 : 1.0;
+function uosType() { const el = document.getElementById('uosType'); return el && el.value === 'B' ? 'B' : 'A'; }
+function uosNaar(type, faceAmount, accountValue) { return type === 'B' ? faceAmount : Math.max(faceAmount - accountValue, 0); }
 function uosClampAge(age) { return Math.max(0, Math.min(UOS_COI_MALE.length-1, Math.round(age)||0)); }
-function uosMultRange(age) {
+function uosMultRange(age, type) {
   const a = uosClampAge(age);
-  return [UOS_MULT_LO[a], UOS_MULT_HI[a]];
+  const adj = (type || uosType()) === 'B' ? 1 : 0;
+  return [Math.round((UOS_MULT_LO[a] - adj) * 100) / 100, Math.round((UOS_MULT_HI[a] - adj) * 100) / 100];
 }
 function uosCoiRate(gender, age) {
   const a = uosClampAge(age);
@@ -433,14 +449,22 @@ function computeUosCost(premNative, accountValueNative) {
   const hiAmt = Math.round(premNative * hi);
   const faceAmountWan = parseFloat(document.getElementById('uosFaceAmount').value) || 0;
   const faceAmount = Math.round(faceAmountWan * 10000);
-  const naar = Math.max(faceAmount - accountValueNative, 0);
-  const annualRatePerMille = uosCoiRate(gender, age);
-  const annualCoi = naar / 1000 * annualRatePerMille;
-  const monthlyCoi = annualCoi / 12;
-  return { gender, age, lo, hi, loAmt, hiAmt, faceAmount, naar, annualRatePerMille, annualCoi, monthlyCoi };
+  const type = uosType();
+  const naar = uosNaar(type, faceAmount, accountValueNative);
+  const monthlyRatePerWan = uosCoiRate(gender, age);
+  const monthlyCoi = naar * monthlyRatePerWan / 10000;
+  const annualCoi = monthlyCoi * 12;
+  return { type, gender, age, lo, hi, loAmt, hiAmt, faceAmount, naar, monthlyRatePerWan, annualCoi, monthlyCoi };
 }
 
 function onUosChange() {
+  updateUosCostInfo();
+  calcCompare();
+}
+
+// 切換甲／乙型時允許範圍完全不同，保額重新帶入新型別的範圍上限
+function onUosTypeChange() {
+  uosFaceAmountEdited = false;
   updateUosCostInfo();
   calcCompare();
 }
@@ -472,7 +496,7 @@ function updateUosCostInfo() {
     ? `<br><span style="color:#ff3b30;">⚠ 您輸入的保額超出此保費與保險年齡允許範圍（${fmtWan(loAmt)} ～ ${fmtWan(hiAmt)} 萬元），請依建議書核定金額調整</span>`
     : '';
   document.getElementById('uos-cost-info').innerHTML =
-    `淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 ${uos.annualRatePerMille.toFixed(2)}‰（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
+    `${uos.type==='B'?'乙型':'甲型'}｜淨危險保額 TWD ${fmt(uos.naar)}｜危險費率 每萬元月 ${uos.monthlyRatePerWan.toFixed(2)} 元（${uos.gender==='M'?'男':'女'} ${uos.age} 歲）<br>` +
     `<b>月保險成本約 TWD ${fmt(Math.round(uos.monthlyCoi))}</b>（年約 TWD ${fmt(Math.round(uos.annualCoi))}），將從每月配息中扣除` +
     rangeWarning;
   renderUosProjection(uos, effNative);
@@ -483,29 +507,36 @@ function onUosProjectionChange() {
 }
 
 // 年度模擬（簡化假設）：帳戶價值不假設任何投資報酬，僅逐月扣除保險成本；不考慮其他保單費用或提領。
-// vu15On 為 true 時，每月比較「帳戶價值 × 該保險年齡最低倍數（uosMultRange 的 lo）」與目前保額，取較大者（只升不降）。
-function computeUosProjection(effNative, faceAmountInit, startAge, gender, vu15On, years) {
+// 依建議書（計算內容工作表）公式：
+//   淨危險保額：甲型 max(保額－帳戶價值, 0)；乙型＝保額
+//   月危險保費：淨危險保額 × 費率 ÷ 10000（四捨五入至元）
+//   VU15：保險年齡跨入新門檻級距時，保額＝min(原保額, ROUNDUP(ROUNDDOWN(門檻－(乙型?1:0), 2) × 帳戶價值))；乙型門檻100%時保額歸零
+function computeUosProjection(effNative, faceAmountInit, startAge, gender, vu15On, years, type) {
+  type = type || uosType();
   let accountValue = effNative;
   let age = startAge;
   let faceAmount = faceAmountInit;
+  let prevThreshold = UOS_VU15_THRESHOLD(age);
   const rows = [];
   for (let year = 1; year <= years; year++) {
     let yearCoi = 0;
     for (let m = 0; m < 12; m++) {
       if (vu15On) {
-        const [lo] = uosMultRange(age);
-        const minRequired = accountValue * lo;
-        if (minRequired > faceAmount) faceAmount = minRequired;
+        const th = UOS_VU15_THRESHOLD(age);
+        if (th !== prevThreshold) {
+          const mult = Math.floor((th - (type === 'B' ? 1 : 0)) * 100 + 1e-9) / 100;
+          faceAmount = (type === 'B' && th <= 1) ? 0 : Math.min(faceAmount, Math.ceil(mult * accountValue));
+          prevThreshold = th;
+        }
       }
-      const naar = Math.max(faceAmount - accountValue, 0);
-      const rate = uosCoiRate(gender, age);
-      const monthlyCoi = naar / 1000 * rate / 12;
-      accountValue -= monthlyCoi;
+      const naar = uosNaar(type, faceAmount, accountValue);
+      const monthlyCoi = Math.round(naar * uosCoiRate(gender, age) / 10000);
+      accountValue = Math.max(accountValue - monthlyCoi, 0);
       yearCoi += monthlyCoi;
     }
     age += 1;
-    rows.push({ year, age, faceAmount, naar: Math.max(faceAmount - accountValue, 0), yearCoi, accountValue });
-    if (age >= 110) break;
+    rows.push({ year, age, faceAmount, naar: uosNaar(type, faceAmount, accountValue), yearCoi, accountValue });
+    if (age >= 110 || accountValue <= 0) break;
   }
   return rows;
 }
@@ -516,7 +547,7 @@ function renderUosProjection(uos, effNative) {
   const vu15On = document.getElementById('uosVu15').value === 'on';
   let years = parseInt(document.getElementById('uosProjectYears').value, 10) || 20;
   years = Math.max(1, Math.min(60, years));
-  const rows = computeUosProjection(effNative, uos.faceAmount, uos.age, uos.gender, vu15On, years);
+  const rows = computeUosProjection(effNative, uos.faceAmount, uos.age, uos.gender, vu15On, years, uos.type);
   tbody.innerHTML = rows.map(r =>
     `<tr><td style="text-align:left;">${r.year}</td><td>${r.age}</td><td>TWD ${fmt(Math.round(r.faceAmount))}</td>` +
     `<td>TWD ${fmt(Math.round(r.naar))}</td><td>TWD ${fmt(Math.round(r.yearCoi))}</td><td>TWD ${fmt(Math.round(r.accountValue))}</td></tr>`
@@ -856,7 +887,7 @@ function calcAlloc() {
   if (uos) {
     netSumM = sumM - uosMonthlyCoiTwd; netSumMUsd = sumMUsd - uosMonthlyCoiUsd;
     netSumY = sumY - uosMonthlyCoiTwd*12; netSumYUsd = sumYUsd - uosMonthlyCoiUsd*12;
-    tbody.innerHTML+=`<tr><td colspan="7" style="text-align:right;color:#86868b;font-size:13px;">UOS 月保險成本（保額 TWD ${fmt(uos.faceAmount)}／淨危險保額 TWD ${fmt(uos.naar)}／費率 ${uos.annualRatePerMille.toFixed(2)}‰）</td><td colspan="4" style="color:#c0392b;">－ TWD ${fmt(Math.round(uosMonthlyCoiTwd))}</td></tr>`;
+    tbody.innerHTML+=`<tr><td colspan="7" style="text-align:right;color:#86868b;font-size:13px;">UOS 月保險成本（保額 TWD ${fmt(uos.faceAmount)}／淨危險保額 TWD ${fmt(uos.naar)}／${uos.type==='B'?'乙型':'甲型'}／費率 每萬元月 ${uos.monthlyRatePerWan.toFixed(2)} 元）</td><td colspan="4" style="color:#c0392b;">－ TWD ${fmt(Math.round(uosMonthlyCoiTwd))}</td></tr>`;
     tbody.innerHTML+=`<tr class="sum-row"><td colspan="2">淨配息合計</td><td>100%</td><td colspan="3"></td><td>USD ${fmt(netSumMUsd,2)}</td><td class="col-twd">TWD ${fmt(Math.round(netSumM))}</td><td>USD ${fmt(netSumYUsd,2)}</td><td class="col-twd">TWD ${fmt(Math.round(netSumY))}</td><td class="yield-cell">${((netSumY/effNative)*100).toFixed(2)}%</td></tr>`;
   }
 
@@ -961,7 +992,7 @@ function calcCompare() {
   document.getElementById('compare-summary').textContent = isUsd
     ? `相同保費 ${wan} 萬美元（手續費 ${(rate*100).toFixed(1)}%，實際投入 USD ${fmt(effNative,2)}）下各基金每月配息差異`
     : uos
-      ? `相同保費 ${wan} 萬（手續費 ${(rate*100).toFixed(1)}%，實際投入 TWD ${fmt(Math.round(effNative))}）下各基金每月配息差異，已扣除 UOS 月保險成本 TWD ${fmt(Math.round(uosMonthlyCoiTwd))}（保額 TWD ${fmt(uos.faceAmount)}／淨危險保額 TWD ${fmt(uos.naar)}／費率 ${uos.annualRatePerMille.toFixed(2)}‰）`
+      ? `相同保費 ${wan} 萬（手續費 ${(rate*100).toFixed(1)}%，實際投入 TWD ${fmt(Math.round(effNative))}）下各基金每月配息差異，已扣除 UOS 月保險成本 TWD ${fmt(Math.round(uosMonthlyCoiTwd))}（保額 TWD ${fmt(uos.faceAmount)}／淨危險保額 TWD ${fmt(uos.naar)}／${uos.type==='B'?'乙型':'甲型'}／費率 每萬元月 ${uos.monthlyRatePerWan.toFixed(2)} 元）`
       : `相同保費 ${wan} 萬（手續費 ${(rate*100).toFixed(1)}%，實際投入 TWD ${fmt(Math.round(effNative))}）下各基金每月配息差異`;
 }
 
