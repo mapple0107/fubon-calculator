@@ -1216,7 +1216,7 @@
         </div>
       </div>
       <div class="pc-note">${isTotal
-        ? `總繳保費依各商品繳費年期平均分攤（例：100 萬 → 6 年期每年約 16.7 萬、躉繳一次 100 萬），以 ${pfaRate.date ? pfaRate.date + ' ' : ''}匯率 ${pfaRate.value ?? '—'} 換算美元；總繳保費以折扣後實繳金額計算，保額取實繳總額不超過此金額的最大保額。`
+        ? `總繳保費依各商品繳費年期平均分攤（例：100 萬 → 6 年期每年約 16.7 萬、躉繳一次 100 萬），以 ${pfaRate.date ? pfaRate.date + ' ' : ''}匯率 ${pfaRate.value ?? '—'} 換算美元；總繳保費以折扣後實繳金額計算，保額取實繳總額不低於此金額的最小保額（盡量接近、不會少於輸入金額）。`
         : '各商品使用相同保額（萬美元）試算，保費依各商品費率不同。'}　繳別一律以年繳（躉繳商品為躉繳）比較。</div>
       <button class="pc-run" id="pc-run" ${pfaCompare.running ? 'disabled' : ''}>${pfaCompare.running ? '比較中…' : `開始比較（${pfaCompare.selected.size} 項商品）`}</button>
       <div id="pc-result"></div>
@@ -1296,8 +1296,8 @@
         payload.input_mode = 'premium';
         payload.premium_net = true;
         payload.premium_target = 'total';
-        payload.premium_total_amount = Math.round(pfaCompare.value * 10000 / rate);
-        payload.premium_amount = Math.round(pfaCompare.value * 10000 / rate / v.term);
+        payload.premium_total_amount = Math.ceil(pfaCompare.value * 10000 / rate);
+        payload.premium_amount = Math.ceil(pfaCompare.value * 10000 / rate / v.term);
       } else {
         payload.input_mode = 'face_amount';
         payload.face_amount_wan = pfaCompare.value;
@@ -1497,7 +1497,8 @@
     const annualTwdWan = mode === 'total_twd'
       ? Number(document.getElementById('pfa-total-twd').value) / pfaTerm(product)
       : Number(document.getElementById('pfa-annual-twd').value);
-    return Math.round(annualTwdWan * 10000 / rate);
+    // 無條件進位：換成美元後不少於輸入的台幣金額（後端再找實繳保費「不低於」此金額的最小保額）
+    return Math.ceil(annualTwdWan * 10000 / rate);
   }
 
   function pfaUpdateConversion() {
@@ -1792,7 +1793,7 @@
       payload.premium_net = true;
       if (inputMode === 'total_twd') {
         payload.premium_target = 'total';
-        payload.premium_total_amount = Math.round(Number(document.getElementById('pfa-total-twd').value) * 10000 / rate);
+        payload.premium_total_amount = Math.ceil(Number(document.getElementById('pfa-total-twd').value) * 10000 / rate);
       }
     }
     pfaLastCalc = { rate: rate > 0 ? rate : null, term: pfaTerm(product), retire: pfaRetire(product), date: rate === pfaRate.value ? pfaRate.date : '', dividendPayout: payload.dividend_payout_method || null, gender: payload.gender, name: payload.name };
