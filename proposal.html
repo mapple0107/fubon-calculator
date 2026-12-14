@@ -245,6 +245,11 @@
   .rc-tip b { font-size: 12.5px; }
   .rc-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
   .rc-foot { margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: #8a93a3; }
+  .rc-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rc-dl { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid #1e3a8a;
+    background: #1e3a8a; color: #fff; font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer; white-space: nowrap; transition: all .15s; }
+  .rc-dl:hover { background: #2554e0; border-color: #2554e0; }
+  .rc-dl:disabled { opacity: .6; cursor: wait; }
   @media (max-width: 560px) {
     .rc-panels { grid-template-columns: minmax(0, 1fr); }
     .ret-card { padding: 18px 14px; }
@@ -1786,7 +1791,7 @@
         payload.premium_total_amount = Math.round(Number(document.getElementById('pfa-total-twd').value) * 10000 / rate);
       }
     }
-    pfaLastCalc = { rate: rate > 0 ? rate : null, term: pfaTerm(product), retire: pfaRetire(product), date: rate === pfaRate.value ? pfaRate.date : '', dividendPayout: payload.dividend_payout_method || null, gender: payload.gender };
+    pfaLastCalc = { rate: rate > 0 ? rate : null, term: pfaTerm(product), retire: pfaRetire(product), date: rate === pfaRate.value ? pfaRate.date : '', dividendPayout: payload.dividend_payout_method || null, gender: payload.gender, name: payload.name };
     pfaCurrentProduct = product;
 
     btn.disabled = true;
@@ -2091,7 +2096,10 @@
           <div class="rc-title">退休規劃圖卡</div>
           <div class="rc-sub">以 ${d.issueAge} 歲${gender}為例 · ${d.term} 年共存 ${wan(d.P)}（每年存 ${wan(d.P / d.term)}）</div>
         </div>
-        <span class="rc-tag">${scen}${twd ? ` · 匯率 ${rate} 換算台幣` : ' · 美元'}</span>
+        <div class="rc-head-right">
+          <span class="rc-tag">${scen}${twd ? ` · 匯率 ${rate} 換算台幣` : ' · 美元'}</span>
+          <button class="rc-dl" id="rc-dl" data-html2canvas-ignore="true">下載圖片</button>
+        </div>
       </div>
       <div class="rc-hero">
         <div class="age">${startAge + 1} 歲起<small>（${startAge} 歲末）開始每年領</small></div>
@@ -2119,6 +2127,73 @@
     const cs = document.getElementById('rc-check-age');
     if (cs) cs.addEventListener('change', () => { pfaRetOpts.checkAge = Number(cs.value); renderRetCard(tableData); });
     pfaRetChartHover(d, twd, rate, wan);
+    document.getElementById('rc-dl').addEventListener('click', pfaRetCardDownload);
+  }
+
+  // 下載圖卡圖片：用 html2canvas 把圖卡轉成 PNG（第一次按才載入套件）。
+  // 手機上若支援分享檔案，直接叫出分享選單（可傳 LINE）；否則下載 PNG。
+  function pfaLoadHtml2canvas() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+      s.onload = () => resolve(window.html2canvas);
+      s.onerror = () => reject(new Error('圖片套件載入失敗，請檢查網路後再試一次'));
+      document.head.appendChild(s);
+    });
+  }
+  async function pfaRetCardDownload() {
+    const btn = document.getElementById('rc-dl');
+    const card = document.getElementById('pfa-ret-card');
+    if (!btn || !card) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '產生圖片中…';
+    try {
+      const html2canvas = await pfaLoadHtml2canvas();
+      const canvas = await html2canvas(card, {
+        scale: 2,
+        backgroundColor: '#f6f9fe',
+        useCORS: true,
+        onclone: doc => {
+          // 下拉選單換成純文字，提示框與十字線不要出現在圖片裡
+          doc.querySelectorAll('#pfa-ret-card select').forEach(sel => {
+            const b = doc.createElement('b');
+            b.textContent = sel.options[sel.selectedIndex].text;
+            b.style.color = '#1e3a8a';
+            sel.replaceWith(b);
+          });
+          const tip = doc.getElementById('rc-tip');
+          if (tip) tip.style.display = 'none';
+          const cross = doc.getElementById('rc-cross');
+          if (cross) cross.setAttribute('visibility', 'hidden');
+        },
+      });
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      const name = (pfaLastCalc.name || '客戶').replace(/[\\/:*?"<>|]/g, '');
+      const filename = `退休規劃圖卡_${name}_${(pfaCurrentProduct && pfaCurrentProduct.code) || ''}.png`;
+      const file = new File([blob], filename, { type: 'image/png' });
+      const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: '退休規劃圖卡' }); btn.disabled = false; btn.textContent = label; return; }
+        catch (e) { if (e && e.name === 'AbortError') { btn.disabled = false; btn.textContent = label; return; } }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      btn.disabled = false;
+      btn.textContent = label;
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '產生失敗，請再按一次';
+      console.error(err);
+      setTimeout(() => { btn.textContent = label; }, 3000);
+    }
   }
 
   // 堆疊面積圖：下層＝保單價值（存量），上層＝累計已領生存金（流量），兩層合計＝總共拿回
