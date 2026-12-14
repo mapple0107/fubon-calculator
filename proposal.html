@@ -207,7 +207,7 @@
   .rc-rows { margin-top: 16px; display: grid; gap: 10px; }
   .rc-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 18px; padding: 16px 22px;
     border-radius: 16px; background: #fff; border: 1.5px solid #d9e3f7; }
-  .rc-row .k { font-size: 30px; font-weight: 800; letter-spacing: .12em; color: #1e3a8a; white-space: nowrap; }
+  .rc-row .k { font-size: 28px; font-weight: 800; letter-spacing: .06em; color: #1e3a8a; white-space: nowrap; }
   .rc-row .v { font-size: 34px; font-weight: 800; color: #1d2433; white-space: nowrap; text-align: right; grid-column: 3; grid-row: 1; }
   .rc-row .v small { font-size: 18px; font-weight: 700; margin: 0 2px; color: #5b6475; }
   .rc-row .n { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 700; color: #6b7a96; }
@@ -226,10 +226,15 @@
   .rc-dl:disabled { opacity: .6; cursor: wait; }
   @media (max-width: 560px) {
     .ret-card { padding: 18px 14px; }
-    .rc-row { grid-template-columns: auto 1fr; padding: 14px 16px; column-gap: 14px; }
-    .rc-row .k { font-size: 24px; grid-row: 1 / span 2; }
-    .rc-row .v { font-size: 27px; grid-column: 2; grid-row: 1; }
-    .rc-row .n { grid-column: 2; grid-row: 2; text-align: right; font-size: 12.5px; }
+    .rc-row { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; column-gap: 8px; row-gap: 2px; }
+    .rc-row .k { font-size: 18px; letter-spacing: .02em; grid-column: 1; grid-row: 1; }
+    .rc-row .v { font-size: 24px; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+    .rc-row .v small { font-size: 14px; }
+    .rc-row .n { grid-column: 1; grid-row: 2; font-size: 12px; }
+  }
+  @media (max-width: 380px) {
+    .rc-row .k { font-size: 16px; }
+    .rc-row .v { font-size: 21px; }
   }
   /* ---------- 保額型分紅：比較商品 ---------- */
   .pfa-compare-btn { background: #fff; }
@@ -1981,6 +1986,14 @@
       : `<small>US$</small>${Math.round(v).toLocaleString('en-US')}`;
     const scen = tableData.label || '';
     const gender = pfaLastCalc.gender === '男' ? '男性' : pfaLastCalc.gender === '女' ? '女性' : '';
+    // 繳費年期轉中文數字（3→三、6→六、10→十、20→二十）
+    const zhNum = n => {
+      const c = '〇一二三四五六七八九';
+      n = Math.round(n);
+      if (n < 10) return c[n];
+      if (n < 20) return '十' + (n % 10 ? c[n % 10] : '');
+      return c[Math.floor(n / 10)] + '十' + (n % 10 ? c[n % 10] : '');
+    };
     const row = (cls, k, v, note) => `<div class="rc-row ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${note ? `<div class="n">${note}</div>` : ''}</div>`;
 
     el.innerHTML = `
@@ -1995,13 +2008,13 @@
         </div>
       </div>
       <div class="rc-rows">
-        ${row('save', '年存', money(d.annual), '')}
-        ${row('save', '總存', money(d.P), `${d.term} 年合計`)}
-        ${row('retire', '退休', money(d.lump), `${d.startAge} 歲末一次領用金額`)}
-        ${row('retire', '年領', money(d.yearly), `還本率 ${(Math.floor(d.yearly / d.P * 1000) / 10).toFixed(1)}%`)}
+        ${row('save', '每年存', money(d.annual), '')}
+        ${row('save', `${zhNum(d.term)}年總共存`, money(d.P), '')}
+        ${row('retire', '退休時一次領', money(d.lump), `${d.startAge} 歲末一次領用金額`)}
+        ${row('retire', '退休時每年領', money(d.yearly), `還本率 ${(Math.floor(d.yearly / d.P * 1000) / 10).toFixed(1)}%`)}
         ${row('legacy', '傳承', money(d.legacy), `${d.legacyAge} 歲時身故可領總金額`)}
       </div>
-      <div class="rc-foot">依「${scen}」情境試算，紅利非保證；年領為 ${d.startAge + 1} 歲開始每年領取的第一年金額（含紅利）。實際金額以保險公司正式建議書為準。</div>`;
+      <div class="rc-foot">依「${scen}」情境試算，紅利非保證；「退休時每年領」為 ${d.startAge + 1} 歲開始每年領取的第一年金額（含紅利）。實際金額以保險公司正式建議書為準。</div>`;
     el.style.display = 'block';
     document.getElementById('rc-dl').addEventListener('click', pfaRetCardDownload);
   }
