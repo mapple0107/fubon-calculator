@@ -198,6 +198,58 @@
   .summary-tile.ret .value small { font-size: 12px; font-weight: 500; color: #9a6b3a; }
   .summary-tile .note { margin-top: 4px; font-size: 12px; color: #9a6b3a; }
   .pfa-ratio-note { margin-top: 8px; font-size: 12px; line-height: 1.6; color: #7b8494; }
+  /* ---------- 退休規劃圖卡（存量 → 流量） ---------- */
+  .ret-card { margin-top: 22px; padding: 22px 20px; border-radius: 20px; background: #f6f9fe; border: 1.5px solid #d9e3f7; }
+  .rc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .rc-title { font-size: 18px; font-weight: 800; color: #1e3a8a; }
+  .rc-sub { margin-top: 4px; font-size: 13px; font-weight: 600; color: #5b6475; }
+  .rc-tag { padding: 5px 12px; border-radius: 999px; background: #e3ecfb; color: #1e3a8a; font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .rc-hero { margin-top: 16px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(120deg, #1e3a8a, #2554e0); color: #fff;
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .rc-hero .age { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  .rc-hero .age small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #c7d6f3; }
+  .rc-hero .rate { font-size: 30px; font-weight: 800; }
+  .rc-hero .rate small { font-size: 15px; font-weight: 700; margin-right: 4px; color: #dbe6fb; }
+  .rc-hero .amt { text-align: right; }
+  .rc-hero .amt .k { font-size: 12.5px; font-weight: 700; color: #c7d6f3; }
+  .rc-hero .amt .v { font-size: 28px; font-weight: 800; color: #ffd8a8; white-space: nowrap; }
+  .rc-panels { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .rc-panel { padding: 16px 16px 14px; border-radius: 16px; background: #fff; border: 1.5px solid #d9e3f7; }
+  .rc-panel.flow { border-color: #fed7aa; background: #fffbf5; }
+  .rc-panel-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 10px; }
+  .rc-panel-title b { font-size: 22px; font-weight: 800; color: #1e3a8a; letter-spacing: .08em; white-space: nowrap; }
+  .rc-panel.flow .rc-panel-title b { color: #b45309; }
+  .rc-panel-title span { font-size: 12.5px; font-weight: 600; color: #7b8494; }
+  .rc-item { padding: 10px 0; border-top: 1px dashed #e3e9f3; }
+  .rc-panel.flow .rc-item { border-top-color: #fbe3c7; }
+  .rc-item:first-of-type { border-top: none; padding-top: 0; }
+  .rc-item .when { font-size: 12.5px; font-weight: 700; color: #5b6475; }
+  .rc-item .when select { margin: 0 2px; padding: 2px 4px; border-radius: 6px; border: 1px solid #c7d6f3; background: #fff; font: inherit; font-weight: 800; color: #1e3a8a; }
+  .rc-item .what { margin-top: 3px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .rc-item .what .t { font-size: 16px; font-weight: 800; color: #1d2433; }
+  .rc-item .what .t em { font-style: normal; color: #2554e0; }
+  .rc-panel.flow .rc-item .what .t em { color: #b45309; }
+  .rc-item .what .v { font-size: 18px; font-weight: 800; color: #1e3a8a; white-space: nowrap; }
+  .rc-panel.flow .rc-item .what .v { color: #1d2433; }
+  .rc-item .more { margin-top: 3px; font-size: 12.5px; color: #6b7a96; }
+  .rc-kv { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13.5px; color: #3a4150; }
+  .rc-kv b { font-weight: 800; color: #1d2433; white-space: nowrap; }
+  .rc-kv.big b { font-size: 17px; color: #b45309; }
+  .rc-chart { position: relative; margin-top: 14px; padding: 14px 12px 8px; border-radius: 16px; background: #fff; border: 1.5px solid #d9e3f7; }
+  .rc-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 4px 6px; font-size: 12.5px; font-weight: 700; color: #3a4150; }
+  .rc-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .rc-legend i.line { height: 0; border-top: 2px dashed #8a93a3; border-radius: 0; vertical-align: 3px; }
+  .rc-chart svg { display: block; width: 100%; height: auto; }
+  .rc-tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: #1d2433; color: #fff; font-size: 12px; line-height: 1.6;
+    white-space: nowrap; box-shadow: 0 6px 18px rgba(30,58,138,.18); display: none; z-index: 2; }
+  .rc-tip b { font-size: 12.5px; }
+  .rc-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .rc-foot { margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: #8a93a3; }
+  @media (max-width: 560px) {
+    .rc-panels { grid-template-columns: minmax(0, 1fr); }
+    .ret-card { padding: 18px 14px; }
+    .rc-hero .amt { text-align: left; }
+  }
   /* ---------- 保額型分紅：比較商品 ---------- */
   .pfa-compare-btn { background: #fff; }
   .pfa-compare { margin-top: 22px; padding: 22px 20px; border-radius: 20px; background: #f6f9fe; border: 1.5px solid #d9e3f7; }
@@ -1644,6 +1696,7 @@
         <div class="scenario-tabs" id="pfa-scenario-tabs"></div>
         <div class="table-wrap"><table class="result-table" id="pfa-result-table"></table></div>
         <div class="pfa-ratio-note" id="pfa-ratio-note"></div>
+        <div class="ret-card" id="pfa-ret-card" style="display:none;"></div>
         <button class="download-pdf-btn" id="pfa-download-btn" style="display:none;">📄 下載 PDF 建議書</button>
         ${opts.skipInsured ? '<div class="pfa-compare" id="pfa-compare" style="display:none;"></div>' : ''}
       </div>
@@ -1733,7 +1786,7 @@
         payload.premium_total_amount = Math.round(Number(document.getElementById('pfa-total-twd').value) * 10000 / rate);
       }
     }
-    pfaLastCalc = { rate: rate > 0 ? rate : null, term: pfaTerm(product), retire: pfaRetire(product), date: rate === pfaRate.value ? pfaRate.date : '', dividendPayout: payload.dividend_payout_method || null };
+    pfaLastCalc = { rate: rate > 0 ? rate : null, term: pfaTerm(product), retire: pfaRetire(product), date: rate === pfaRate.value ? pfaRate.date : '', dividendPayout: payload.dividend_payout_method || null, gender: payload.gender };
     pfaCurrentProduct = product;
 
     btn.disabled = true;
@@ -1878,6 +1931,7 @@
       });
     });
     pfaLastResultForRatio = data;
+    pfaRetOpts = { flexYear: null, checkAge: 85 };
     renderPFATable(data.tables[pfaScenarioKeys(data.tables)[0]], pfaScenarioKeys(data.tables)[0]);
 
     const downloadBtn = document.getElementById('pfa-download-btn');
@@ -1900,6 +1954,252 @@
   let pfaCurrentTableKey = null;
   let pfaLastResultForRatio = null;
   const RATIO_SCENARIOS = ['most_likely', 'declared'];
+
+  // ---------- 退休規劃圖卡（存量 → 流量）----------
+  // 只用於退休規劃商品（tableType === 'RET'），跟著目前的紅利情境分頁與幣別切換一起更新。
+  // 所有數字都直接取自試算表的列：
+  //   本金          ＝ 累計實繳保費（繳費期滿後的值）
+  //   靈活運用      ＝ 開始領生存金之前，某一保單年度末的解約總金額（預設取解約金跳升最多的那一年，可自選）
+  //   每年持續增值  ＝（本年度解約總金額 − 前一年度）÷ 本金，取「靈活運用年度」之後到開始領取前一年的區間
+  //   一次領用      ＝ 開始領取那一列的解約總金額 ＋ 當年生存金（若當年度末一次結清可拿到的總額）
+  //   年領 %        ＝ 開始領取那一年的生存金（含紅利）÷ 本金
+  //   領回 1 個本金 ＝ 累計已領生存金第一次 ≥ 本金的那一列
+  //   檢視年齡      ＝ 已領回合計、若結算全領回（解約總金額）、合計總領回、倍數（預設 85 歲末，可自選）
+  let pfaRetOpts = { flexYear: null, checkAge: 85 };
+
+  function pfaRetCardData(tableData) {
+    const rows = ((tableData && tableData.rows) || []).filter(r => r.policy_year != null && r.age != null);
+    if (!rows.length) return null;
+    const cash = r => (r.total_cash_value ?? r.cash_value) || 0;
+    const P = Math.max(...rows.map(r => r.cum_premium || 0));
+    const sIdx = rows.findIndex(r => r.survival_total > 0 || r.survival_benefit > 0);
+    if (!(P > 0) || sIdx < 0) return null;
+    const surv = r => r.survival_total ?? r.survival_benefit ?? 0;
+    const cumSurv = r => r.cum_survival_total ?? r.cum_survival_benefit ?? 0;
+    const term = pfaLastCalc.term || rows.filter(r => (r.annual_premium || 0) > 0).length;
+
+    // 靈活運用：開始領取之前、繳費期滿之後、解約金已 ≥ 本金的年度
+    const flexIdxs = [];
+    for (let i = 0; i < sIdx; i++) if (rows[i].policy_year > term && cash(rows[i]) >= P) flexIdxs.push(i);
+    let flexIdx = null;
+    if (flexIdxs.length) {
+      const chosen = flexIdxs.find(i => Math.round(rows[i].policy_year) === pfaRetOpts.flexYear);
+      if (chosen !== undefined) flexIdx = chosen;
+      else {
+        // 預設：解約金年增幅最大的那一年（通常是解約金大幅跳升、開始明顯超過本金的年度）
+        flexIdx = flexIdxs.reduce((best, i) => {
+          const g = i > 0 && cash(rows[i - 1]) ? cash(rows[i]) / cash(rows[i - 1]) : 0;
+          const gb = best > 0 && cash(rows[best - 1]) ? cash(rows[best]) / cash(rows[best - 1]) : 0;
+          return g > gb ? i : best;
+        }, flexIdxs[0]);
+      }
+    }
+    // 每年持續增值（佔本金 %），無條件捨去到小數一位
+    const steps = [];
+    if (flexIdx !== null) for (let i = flexIdx + 1; i < sIdx; i++) steps.push((cash(rows[i]) - cash(rows[i - 1])) / P);
+    const floor1 = v => Math.floor(v * 1000) / 10;
+
+    const start = rows[sIdx];
+    const backIdx = rows.findIndex((r, i) => i >= sIdx && cumSurv(r) >= P);
+    const checkAges = [];
+    for (let a = 70; a <= 110; a += 5) if (rows.some(r => Math.round(r.age) === a) && a > Math.round(start.age)) checkAges.push(a);
+    let checkAge = checkAges.includes(pfaRetOpts.checkAge) ? pfaRetOpts.checkAge
+      : checkAges.filter(a => a <= 85).pop() ?? checkAges[0];
+    const chk = rows.find(r => Math.round(r.age) === checkAge) || null;
+
+    return {
+      rows, P, term, sIdx, cash, surv, cumSurv,
+      issueAge: Math.round(rows[0].age),
+      flexIdxs, flex: flexIdx !== null ? rows[flexIdx] : null,
+      stepMin: steps.length ? floor1(Math.min(...steps)) : null,
+      stepMax: steps.length ? floor1(Math.max(...steps)) : null,
+      start, lump: cash(start) + surv(start),
+      back: backIdx >= 0 ? rows[backIdx] : null, backYears: backIdx >= 0 ? backIdx - sIdx + 1 : null,
+      checkAges, checkAge, chk,
+    };
+  }
+
+  function renderRetCard(tableData) {
+    const el = document.getElementById('pfa-ret-card');
+    if (!el) return;
+    const isRet = pfaCurrentProduct && pfaCurrentProduct.tableType === 'RET';
+    const d = isRet ? pfaRetCardData(tableData) : null;
+    if (!d) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'block';
+    RC_W = Math.max(340, Math.min(720, (el.clientWidth || 720) - 30));
+
+    const rate = pfaLastCalc.rate;
+    const twd = pfaTableCurrency === 'TWD' && rate > 0;
+    const wan = v => twd
+      ? `${(Math.round(v * rate / 1000) / 10).toLocaleString('zh-TW', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} 萬`
+      : `US$ ${Math.round(v).toLocaleString('en-US')}`;
+    const yuan = v => twd ? `${Math.round(v * rate).toLocaleString('zh-TW')} 元` : `US$ ${Math.round(v).toLocaleString('en-US')}`;
+    const pctP = v => `${Math.floor(v / d.P * 100)}%`;
+    const times = v => `${(Math.floor(v / d.P * 10) / 10).toFixed(1)}`;
+    const age = r => Math.round(r.age);
+    const scen = tableData.label || '';
+    const gender = pfaLastCalc.gender === '男' ? '男性' : pfaLastCalc.gender === '女' ? '女性' : '';
+    const startAge = age(d.start);
+
+    const flexSel = d.flexIdxs.length > 1
+      ? `<select id="rc-flex-year">${d.flexIdxs.map(i => {
+          const y = Math.round(d.rows[i].policy_year);
+          return `<option value="${y}" ${d.flex && y === Math.round(d.flex.policy_year) ? 'selected' : ''}>${y}</option>`;
+        }).join('')}</select>`
+      : (d.flex ? Math.round(d.flex.policy_year) : '');
+    const checkSel = d.checkAges.length > 1
+      ? `<select id="rc-check-age">${d.checkAges.map(a => `<option value="${a}" ${a === d.checkAge ? 'selected' : ''}>${a}</option>`).join('')}</select>`
+      : d.checkAge;
+
+    const stockItems = [
+      d.flex ? `<div class="rc-item">
+          <div class="when">第 ${flexSel} 年後（${age(d.flex)} 歲末）</div>
+          <div class="what"><span class="t">可靈活運用 <em>${pctP(d.cash(d.flex))}</em></span><span class="v">${wan(d.cash(d.flex))}</span></div>
+          <div class="more">解約總金額為本金之 ${pctP(d.cash(d.flex))}</div>
+        </div>` : '',
+      d.stepMin !== null ? `<div class="rc-item">
+          <div class="when">第 ${Math.round(d.flex.policy_year)} 年 ～ ${startAge} 歲末</div>
+          <div class="what"><span class="t">每年持續增值 <em>${d.stepMin === d.stepMax ? d.stepMin : `${d.stepMin}–${d.stepMax}`}%</em></span></div>
+          <div class="more">每年增加的解約金約為本金的 ${d.stepMin === d.stepMax ? d.stepMin : `${d.stepMin}–${d.stepMax}`}%</div>
+        </div>` : '',
+      `<div class="rc-item">
+          <div class="when">${startAge} 歲末，若想一次領用</div>
+          <div class="what"><span class="t">為本金之 <em>${pctP(d.lump)}</em></span><span class="v">${wan(d.lump)}</span></div>
+          <div class="more">解約總金額＋當年度生存保險金</div>
+        </div>`,
+    ].join('');
+
+    const flowItems = [
+      d.back ? `<div class="rc-item">
+          <div class="when">領取 ${d.backYears} 年後，${age(d.back) + 1} 歲（${age(d.back)} 歲末）</div>
+          <div class="what"><span class="t">領回 <em>1 個本金</em></span><span class="v">${wan(d.cumSurv(d.back))}</span></div>
+          <div class="more">領回後保單還留有 ${wan(d.cash(d.back))}，約 ${times(d.cash(d.back))} 個本金</div>
+        </div>` : '',
+      d.chk ? `<div class="rc-item">
+          <div class="when">${checkSel} 歲末</div>
+          <div class="rc-kv"><span>已領回合計</span><b>${wan(d.cumSurv(d.chk))}</b></div>
+          <div class="rc-kv"><span>若結算全領回可拿</span><b>${wan(d.cash(d.chk))}</b></div>
+          <div class="rc-kv"><span>合計總領回</span><b>${wan(d.cumSurv(d.chk) + d.cash(d.chk))}</b></div>
+          <div class="rc-kv big"><span>規劃總額共拿回</span><b>${times(d.cumSurv(d.chk) + d.cash(d.chk))} 倍本金</b></div>
+          <div class="rc-kv big"><span>若身故總額拿回</span><b>${times(d.cumSurv(d.chk) + ((d.chk.total_death_benefit ?? d.chk.death_benefit) || 0))} 倍本金</b></div>
+        </div>` : '',
+    ].join('');
+
+    el.innerHTML = `
+      <div class="rc-head">
+        <div>
+          <div class="rc-title">退休規劃圖卡</div>
+          <div class="rc-sub">以 ${d.issueAge} 歲${gender}為例 · ${d.term} 年共存 ${wan(d.P)}（每年存 ${wan(d.P / d.term)}）</div>
+        </div>
+        <span class="rc-tag">${scen}${twd ? ` · 匯率 ${rate} 換算台幣` : ' · 美元'}</span>
+      </div>
+      <div class="rc-hero">
+        <div class="age">${startAge + 1} 歲起<small>（${startAge} 歲末）開始每年領</small></div>
+        <div class="rate"><small>年領</small>${(Math.floor(d.surv(d.start) / d.P * 1000) / 10).toFixed(1)}%</div>
+        <div class="amt"><div class="k">第一年領回</div><div class="v">${yuan(d.surv(d.start))}</div></div>
+      </div>
+      <div class="rc-panels">
+        <div class="rc-panel stock"><div class="rc-panel-title"><b>存量</b><span>開始領之前，錢放著持續長大</span></div>${stockItems}</div>
+        <div class="rc-panel flow"><div class="rc-panel-title"><b>流量</b><span>開始領之後，每年領回現金</span></div>${flowItems}</div>
+      </div>
+      <div class="rc-chart" id="rc-chart">
+        <div class="rc-legend">
+          <span><i style="background:#2f5fe0"></i>保單價值（解約總金額）</span>
+          <span><i style="background:#e8892a"></i>累計已領生存保險金</span>
+          <span><i class="line"></i>本金</span>
+        </div>
+        ${pfaRetChartSvg(d, twd, rate)}
+        <div class="rc-tip" id="rc-tip"></div>
+      </div>
+      <div class="rc-foot">依「${scen}」情境試算，紅利非保證；本金＝累計實繳保費。實際金額以保險公司正式建議書為準。</div>`;
+    el.style.display = 'block';
+
+    const fs = document.getElementById('rc-flex-year');
+    if (fs) fs.addEventListener('change', () => { pfaRetOpts.flexYear = Number(fs.value); renderRetCard(tableData); });
+    const cs = document.getElementById('rc-check-age');
+    if (cs) cs.addEventListener('change', () => { pfaRetOpts.checkAge = Number(cs.value); renderRetCard(tableData); });
+    pfaRetChartHover(d, twd, rate, wan);
+  }
+
+  // 堆疊面積圖：下層＝保單價值（存量），上層＝累計已領生存金（流量），兩層合計＝總共拿回
+  let RC_W = 720;
+  const RC_H = 250, RC_L = 56, RC_R = 14, RC_T = 14, RC_B = 30;
+  function pfaRetChartRows(d) {
+    const end = d.chk ? d.rows.indexOf(d.chk) : d.rows.length - 1;
+    return d.rows.slice(0, end + 1);
+  }
+  function pfaRetChartSvg(d, twd, rate) {
+    const rows = pfaRetChartRows(d);
+    const conv = v => twd ? v * rate / 10000 : v;   // 台幣以「萬」為單位，美元以元為單位
+    const top = Math.max(...rows.map(r => d.cash(r) + d.cumSurv(r)), d.P) * 1.08;
+    const step = [1, 2, 2.5, 5, 10].map(m => m * Math.pow(10, Math.floor(Math.log10(conv(top) / 4)))).find(s => conv(top) / s <= 5);
+    const n = rows.length;
+    const x = i => RC_L + (n === 1 ? 0 : i * (RC_W - RC_L - RC_R) / (n - 1));
+    const y = v => RC_T + (RC_H - RC_T - RC_B) * (1 - v / top);
+    const base = y(0);
+    const pts = f => rows.map((r, i) => `${x(i).toFixed(1)},${y(f(r)).toFixed(1)}`);
+    const cashPts = pts(r => d.cash(r));
+    const totPts = pts(r => d.cash(r) + d.cumSurv(r));
+    const cashArea = `M${x(0)},${base} L${cashPts.join(' L')} L${x(n - 1)},${base} Z`;
+    const survArea = `M${cashPts.join(' L')} L${totPts.slice().reverse().join(' L')} Z`;
+    let grid = '';
+    for (let g = 0; g * step <= conv(top); g++) {
+      const v = twd ? g * step * 10000 / rate : g * step;
+      grid += `<line x1="${RC_L}" x2="${RC_W - RC_R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f6"/>`
+        + `<text x="${RC_L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#8a93a3">${(g * step).toLocaleString('en-US')}${twd ? '萬' : ''}</text>`;
+    }
+    let ticks = '';
+    rows.forEach((r, i) => {
+      const a = Math.round(r.age);
+      const edge = (i === 0 && a % 5 !== 0 && 5 - a % 5 >= 3) || (i === n - 1 && a % 5 !== 0 && a % 5 >= 3);
+      if (a % 5 === 0 || edge) ticks += `<text x="${x(i)}" y="${RC_H - 10}" text-anchor="middle" font-size="11" fill="#8a93a3">${a}</text>`;
+    });
+    const sI = rows.indexOf(d.start);
+    const mark = (i, label) => i < 0 ? '' : `<line x1="${x(i)}" x2="${x(i)}" y1="${RC_T}" y2="${base}" stroke="#c7d6f3" stroke-dasharray="3 3"/>`
+      + `<text x="${x(i) + 4}" y="${RC_T + 10}" font-size="11" font-weight="700" fill="#5b6475">${label}</text>`;
+    return `<svg viewBox="0 0 ${RC_W} ${RC_H}" role="img" aria-label="保單價值與累計已領生存保險金隨年齡變化">
+      ${grid}
+      <path d="${cashArea}" fill="#2f5fe0" fill-opacity=".85"/>
+      <path d="${survArea}" fill="#e8892a" fill-opacity=".9"/>
+      <polyline points="${cashPts.join(' ')}" fill="none" stroke="#fff" stroke-width="2"/>
+      <line x1="${RC_L}" x2="${RC_W - RC_R}" y1="${y(d.P)}" y2="${y(d.P)}" stroke="#5b6475" stroke-width="1.5" stroke-dasharray="6 4"/>
+      ${mark(sI, `${Math.round(d.start.age) + 1} 歲開始領`)}
+      ${ticks}
+      <line id="rc-cross" x1="0" x2="0" y1="${RC_T}" y2="${base}" stroke="#1d2433" stroke-width="1" visibility="hidden"/>
+      <rect id="rc-hit" x="${RC_L}" y="${RC_T}" width="${RC_W - RC_L - RC_R}" height="${base - RC_T}" fill="transparent"/>
+    </svg>`;
+  }
+  function pfaRetChartHover(d, twd, rate, wan) {
+    const box = document.getElementById('rc-chart');
+    const svg = box && box.querySelector('svg');
+    const tip = document.getElementById('rc-tip');
+    const cross = document.getElementById('rc-cross');
+    if (!svg || !tip) return;
+    const rows = pfaRetChartRows(d);
+    const n = rows.length;
+    const move = ev => {
+      const rect = svg.getBoundingClientRect();
+      const px = (ev.clientX - rect.left) / rect.width * RC_W;
+      const i = Math.max(0, Math.min(n - 1, Math.round((px - RC_L) / ((RC_W - RC_L - RC_R) / Math.max(1, n - 1)))));
+      const r = rows[i];
+      const cx = RC_L + (n === 1 ? 0 : i * (RC_W - RC_L - RC_R) / (n - 1));
+      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
+      const tot = d.cash(r) + d.cumSurv(r);
+      tip.innerHTML = `<b>${Math.round(r.age)} 歲末（第 ${Math.round(r.policy_year)} 年）</b><br>`
+        + `<i style="background:#2f5fe0"></i>保單價值 ${wan(d.cash(r))}<br>`
+        + `<i style="background:#e8892a"></i>累計已領 ${wan(d.cumSurv(r))}<br>`
+        + `合計 ${wan(tot)}（本金 ${(tot / d.P).toFixed(2)} 倍）`;
+      tip.style.display = 'block';
+      const bx = box.getBoundingClientRect();
+      const left = rect.left - bx.left + cx / RC_W * rect.width;
+      tip.style.left = `${Math.min(Math.max(left + 12, 4), bx.width - tip.offsetWidth - 4)}px`;
+      tip.style.top = `${rect.top - bx.top + 8}px`;
+    };
+    const leave = () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); };
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerleave', leave);
+  }
+
 
   function renderPFATable(tableData, key) {
     pfaCurrentTable = tableData;
@@ -1996,6 +2296,7 @@
         ? `顯示美元`
         : `換算新台幣<small>${pfaLastCalc.date ? pfaLastCalc.date + ' ' : ''}匯率 ${pfaLastCalc.rate}</small>`;
     }
+    renderRetCard(tableData);
   }
 
   function downloadPFAPdf(base64) {
