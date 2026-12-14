@@ -19,6 +19,7 @@
     .container { width: 100%; max-width: 100%; zoom: 1; }
     body { padding: 1.25rem 0.75rem; font-size: 16px; }
     .basic-settings-grid { grid-template-columns: 1fr !important; }
+    .uos-grid > * { grid-column: auto !important; }
   }
   .back-link { display:inline-flex; align-items:center; gap:4px; margin-bottom:16px; font-size:14px; color:#0071e3; text-decoration:none; font-weight:600; }
   h1 { font-size: 2rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.02em; }
@@ -224,35 +225,36 @@
     </div>
     <div class="field" id="uos-insurance-field" style="display:none; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid #f0f0f2;">
       <label style="margin-bottom:8px; display:block;">UOS 保障設定（影響保險成本試算）</label>
-      <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
-        <div class="field">
-          <label>型別</label>
-          <select id="uosType" onchange="onUosTypeChange()">
-            <option value="A" selected>甲型（身故給付取高）</option>
-            <option value="B">乙型（保額＋帳戶價值）</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>被保險人性別</label>
-          <select id="uosGender" onchange="onUosChange()">
-            <option value="F" selected>女</option>
-            <option value="M">男</option>
-          </select>
-        </div>
-        <div class="field">
+      <div class="grid2 basic-settings-grid uos-grid" style="grid-template-columns: repeat(6, 1fr);">
+        <div class="field" style="grid-column: span 2;">
           <label>出生年月日</label>
           <div class="input-wrap">
             <input type="date" id="uosBirthdate" value="1986-01-01" onchange="onUosChange()">
           </div>
           <div class="fee-info" id="uos-age-hint" style="margin-top:6px;"></div>
         </div>
-        <div class="field">
+        <div class="field" style="grid-column: span 2;">
+          <label>被保險人性別</label>
+          <select id="uosGender" onchange="onUosChange()">
+            <option value="F" selected>女</option>
+            <option value="M">男</option>
+          </select>
+        </div>
+        <div id="uos-premium-slot" style="grid-column: span 2;"></div>
+        <div class="field" style="grid-column: span 3;">
           <label>保額</label>
           <div class="input-wrap">
             <input type="number" id="uosFaceAmount" value="0" step="0.1" oninput="onUosFaceAmountChange()">
             <span class="unit">萬元</span>
           </div>
           <div class="fee-info" id="uos-face-range-hint" style="margin-top:6px;"></div>
+        </div>
+        <div class="field" style="grid-column: span 3;">
+          <label>型別</label>
+          <select id="uosType" onchange="onUosTypeChange()">
+            <option value="A" selected>甲型（身故給付取高）</option>
+            <option value="B">乙型（保額＋帳戶價值）</option>
+          </select>
         </div>
       </div>
       <div class="fee-info" id="uos-cost-info" style="margin-top:10px;"></div>
@@ -294,8 +296,8 @@
         批註為「否」時保額維持原始核定數字不變。正式數字請以官方建議書為準。
       </div>
     </div>
-    <div class="grid2 basic-settings-grid" style="grid-template-columns: 1fr 1fr 1fr;">
-      <div class="field">
+    <div class="grid2 basic-settings-grid" id="basic-settings-main" style="grid-template-columns: 1fr 1fr 1fr;">
+      <div class="field" id="premium-field">
         <label>保費</label>
         <div class="input-wrap">
           <input type="number" id="premium" value="200" step="1" oninput="onPremiumChange()">
@@ -559,6 +561,22 @@ let allocOrder = [], compareOrder = [];
 let productType = 'VCCT'; // 'VCCT'（台幣保費）／'VCCF'（美元保費）／'UOS'（台幣保費，真鑫富變額壽險）
 
 // 切換保單類型：VCCT（台幣）／VCCF（美元，VCCT的美元版）／UOS（台幣，真鑫富變額壽險）
+// UOS 時把「保費」欄位移到保障設定列（出生年月日、性別、保費、保額、型別）；其他保單類型放回基本設定列
+function placePremiumField(inUos) {
+  const field = document.getElementById('premium-field');
+  const main = document.getElementById('basic-settings-main');
+  const slot = document.getElementById('uos-premium-slot');
+  if (inUos) {
+    if (field.parentElement !== slot) slot.appendChild(field);
+    slot.style.display = '';
+    main.style.gridTemplateColumns = '1fr 1fr';
+  } else {
+    if (field.parentElement !== main) main.insertBefore(field, main.firstElementChild);
+    slot.style.display = 'none';
+    main.style.gridTemplateColumns = '1fr 1fr 1fr';
+  }
+}
+
 function switchProduct(type) {
   productType = type;
   document.getElementById('tab-vcct').classList.toggle('active', type==='VCCT');
@@ -566,6 +584,7 @@ function switchProduct(type) {
   document.getElementById('tab-uos').classList.toggle('active', type==='UOS');
   document.getElementById('premium-unit').textContent = type==='VCCF' ? '萬美元' : '萬元';
   document.getElementById('uos-insurance-field').style.display = type==='UOS' ? '' : 'none';
+  placePremiumField(type==='UOS');
   onPremiumChange();
 }
 
