@@ -235,15 +235,6 @@
   .rc-kv { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13.5px; color: #3a4150; }
   .rc-kv b { font-weight: 800; color: #1d2433; white-space: nowrap; }
   .rc-kv.big b { font-size: 17px; color: #b45309; }
-  .rc-chart { position: relative; margin-top: 14px; padding: 14px 12px 8px; border-radius: 16px; background: #fff; border: 1.5px solid #d9e3f7; }
-  .rc-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 4px 6px; font-size: 12.5px; font-weight: 700; color: #3a4150; }
-  .rc-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  .rc-legend i.line { height: 0; border-top: 2px dashed #8a93a3; border-radius: 0; vertical-align: 3px; }
-  .rc-chart svg { display: block; width: 100%; height: auto; }
-  .rc-tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: #1d2433; color: #fff; font-size: 12px; line-height: 1.6;
-    white-space: nowrap; box-shadow: 0 6px 18px rgba(30,58,138,.18); display: none; z-index: 2; }
-  .rc-tip b { font-size: 12.5px; }
-  .rc-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
   .rc-foot { margin-top: 10px; font-size: 11.5px; line-height: 1.6; color: #8a93a3; }
   .rc-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .rc-dl { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid #1e3a8a;
@@ -2031,7 +2022,6 @@
     const d = isRet ? pfaRetCardData(tableData) : null;
     if (!d) { el.style.display = 'none'; el.innerHTML = ''; return; }
     el.style.display = 'block';
-    RC_W = Math.max(340, Math.min(720, (el.clientWidth || 720) - 30));
 
     const rate = pfaLastCalc.rate;
     const twd = pfaTableCurrency === 'TWD' && rate > 0;
@@ -2110,15 +2100,6 @@
         <div class="rc-panel stock"><div class="rc-panel-title"><b>存量</b><span>開始領之前，錢放著持續長大</span></div>${stockItems}</div>
         <div class="rc-panel flow"><div class="rc-panel-title"><b>流量</b><span>開始領之後，每年領回現金</span></div>${flowItems}</div>
       </div>
-      <div class="rc-chart" id="rc-chart">
-        <div class="rc-legend">
-          <span><i style="background:#2f5fe0"></i>保單價值（解約總金額）</span>
-          <span><i style="background:#e8892a"></i>累計已領生存保險金</span>
-          <span><i class="line"></i>本金</span>
-        </div>
-        ${pfaRetChartSvg(d, twd, rate)}
-        <div class="rc-tip" id="rc-tip"></div>
-      </div>
       <div class="rc-foot">依「${scen}」情境試算，紅利非保證；本金＝累計實繳保費。實際金額以保險公司正式建議書為準。</div>`;
     el.style.display = 'block';
 
@@ -2126,7 +2107,6 @@
     if (fs) fs.addEventListener('change', () => { pfaRetOpts.flexYear = Number(fs.value); renderRetCard(tableData); });
     const cs = document.getElementById('rc-check-age');
     if (cs) cs.addEventListener('change', () => { pfaRetOpts.checkAge = Number(cs.value); renderRetCard(tableData); });
-    pfaRetChartHover(d, twd, rate, wan);
     document.getElementById('rc-dl').addEventListener('click', pfaRetCardDownload);
   }
 
@@ -2156,17 +2136,13 @@
         backgroundColor: '#f6f9fe',
         useCORS: true,
         onclone: doc => {
-          // 下拉選單換成純文字，提示框與十字線不要出現在圖片裡
+          // 下拉選單換成純文字
           doc.querySelectorAll('#pfa-ret-card select').forEach(sel => {
             const b = doc.createElement('b');
             b.textContent = sel.options[sel.selectedIndex].text;
             b.style.color = '#1e3a8a';
             sel.replaceWith(b);
           });
-          const tip = doc.getElementById('rc-tip');
-          if (tip) tip.style.display = 'none';
-          const cross = doc.getElementById('rc-cross');
-          if (cross) cross.setAttribute('visibility', 'hidden');
         },
       });
       const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
@@ -2195,86 +2171,6 @@
       setTimeout(() => { btn.textContent = label; }, 3000);
     }
   }
-
-  // 堆疊面積圖：下層＝保單價值（存量），上層＝累計已領生存金（流量），兩層合計＝總共拿回
-  let RC_W = 720;
-  const RC_H = 250, RC_L = 56, RC_R = 14, RC_T = 14, RC_B = 30;
-  function pfaRetChartRows(d) {
-    const end = d.chk ? d.rows.indexOf(d.chk) : d.rows.length - 1;
-    return d.rows.slice(0, end + 1);
-  }
-  function pfaRetChartSvg(d, twd, rate) {
-    const rows = pfaRetChartRows(d);
-    const conv = v => twd ? v * rate / 10000 : v;   // 台幣以「萬」為單位，美元以元為單位
-    const top = Math.max(...rows.map(r => d.cash(r) + d.cumSurv(r)), d.P) * 1.08;
-    const step = [1, 2, 2.5, 5, 10].map(m => m * Math.pow(10, Math.floor(Math.log10(conv(top) / 4)))).find(s => conv(top) / s <= 5);
-    const n = rows.length;
-    const x = i => RC_L + (n === 1 ? 0 : i * (RC_W - RC_L - RC_R) / (n - 1));
-    const y = v => RC_T + (RC_H - RC_T - RC_B) * (1 - v / top);
-    const base = y(0);
-    const pts = f => rows.map((r, i) => `${x(i).toFixed(1)},${y(f(r)).toFixed(1)}`);
-    const cashPts = pts(r => d.cash(r));
-    const totPts = pts(r => d.cash(r) + d.cumSurv(r));
-    const cashArea = `M${x(0)},${base} L${cashPts.join(' L')} L${x(n - 1)},${base} Z`;
-    const survArea = `M${cashPts.join(' L')} L${totPts.slice().reverse().join(' L')} Z`;
-    let grid = '';
-    for (let g = 0; g * step <= conv(top); g++) {
-      const v = twd ? g * step * 10000 / rate : g * step;
-      grid += `<line x1="${RC_L}" x2="${RC_W - RC_R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f6"/>`
-        + `<text x="${RC_L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#8a93a3">${(g * step).toLocaleString('en-US')}${twd ? '萬' : ''}</text>`;
-    }
-    let ticks = '';
-    rows.forEach((r, i) => {
-      const a = Math.round(r.age);
-      const edge = (i === 0 && a % 5 !== 0 && 5 - a % 5 >= 3) || (i === n - 1 && a % 5 !== 0 && a % 5 >= 3);
-      if (a % 5 === 0 || edge) ticks += `<text x="${x(i)}" y="${RC_H - 10}" text-anchor="middle" font-size="11" fill="#8a93a3">${a}</text>`;
-    });
-    const sI = rows.indexOf(d.start);
-    const mark = (i, label) => i < 0 ? '' : `<line x1="${x(i)}" x2="${x(i)}" y1="${RC_T}" y2="${base}" stroke="#c7d6f3" stroke-dasharray="3 3"/>`
-      + `<text x="${x(i) + 4}" y="${RC_T + 10}" font-size="11" font-weight="700" fill="#5b6475">${label}</text>`;
-    return `<svg viewBox="0 0 ${RC_W} ${RC_H}" role="img" aria-label="保單價值與累計已領生存保險金隨年齡變化">
-      ${grid}
-      <path d="${cashArea}" fill="#2f5fe0" fill-opacity=".85"/>
-      <path d="${survArea}" fill="#e8892a" fill-opacity=".9"/>
-      <polyline points="${cashPts.join(' ')}" fill="none" stroke="#fff" stroke-width="2"/>
-      <line x1="${RC_L}" x2="${RC_W - RC_R}" y1="${y(d.P)}" y2="${y(d.P)}" stroke="#5b6475" stroke-width="1.5" stroke-dasharray="6 4"/>
-      ${mark(sI, `${Math.round(d.start.age) + 1} 歲開始領`)}
-      ${ticks}
-      <line id="rc-cross" x1="0" x2="0" y1="${RC_T}" y2="${base}" stroke="#1d2433" stroke-width="1" visibility="hidden"/>
-      <rect id="rc-hit" x="${RC_L}" y="${RC_T}" width="${RC_W - RC_L - RC_R}" height="${base - RC_T}" fill="transparent"/>
-    </svg>`;
-  }
-  function pfaRetChartHover(d, twd, rate, wan) {
-    const box = document.getElementById('rc-chart');
-    const svg = box && box.querySelector('svg');
-    const tip = document.getElementById('rc-tip');
-    const cross = document.getElementById('rc-cross');
-    if (!svg || !tip) return;
-    const rows = pfaRetChartRows(d);
-    const n = rows.length;
-    const move = ev => {
-      const rect = svg.getBoundingClientRect();
-      const px = (ev.clientX - rect.left) / rect.width * RC_W;
-      const i = Math.max(0, Math.min(n - 1, Math.round((px - RC_L) / ((RC_W - RC_L - RC_R) / Math.max(1, n - 1)))));
-      const r = rows[i];
-      const cx = RC_L + (n === 1 ? 0 : i * (RC_W - RC_L - RC_R) / (n - 1));
-      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
-      const tot = d.cash(r) + d.cumSurv(r);
-      tip.innerHTML = `<b>${Math.round(r.age)} 歲末（第 ${Math.round(r.policy_year)} 年）</b><br>`
-        + `<i style="background:#2f5fe0"></i>保單價值 ${wan(d.cash(r))}<br>`
-        + `<i style="background:#e8892a"></i>累計已領 ${wan(d.cumSurv(r))}<br>`
-        + `合計 ${wan(tot)}（本金 ${(tot / d.P).toFixed(2)} 倍）`;
-      tip.style.display = 'block';
-      const bx = box.getBoundingClientRect();
-      const left = rect.left - bx.left + cx / RC_W * rect.width;
-      tip.style.left = `${Math.min(Math.max(left + 12, 4), bx.width - tip.offsetWidth - 4)}px`;
-      tip.style.top = `${rect.top - bx.top + 8}px`;
-    };
-    const leave = () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); };
-    svg.addEventListener('pointermove', move);
-    svg.addEventListener('pointerleave', leave);
-  }
-
 
   function renderPFATable(tableData, key) {
     pfaCurrentTable = tableData;
