@@ -126,6 +126,12 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 #lb img{max-width:92vw;max-height:84vh;display:block;margin:auto;border-radius:6px}
 #lb button{margin-top:8px;background:#222;color:#fff;border-color:#444}
 .cjh{margin:4px 0 0;font-size:18px}
+#cjlist li{cursor:pointer}#cjlist li:hover{border-color:var(--acc2)}
+#cjlist .more{display:block;margin-top:6px;font-size:13px;font-weight:700;color:var(--acc2)}
+#jv{width:min(760px,96vw);overflow:auto}#jvmeta{color:var(--mut)}#jvname{margin:2px 0 10px}
+#jvbody p{margin:0 0 10px;white-space:pre-wrap;font-size:17px}
+#jvbody .full{display:grid;gap:10px;margin-top:6px}
+#jvbody .full img{width:100%;height:auto;border-radius:10px;cursor:zoom-in;background:var(--s0);display:block}
 #cjlist{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px;max-height:45vh;overflow:auto;font-size:14px;color:var(--ink)}
 #cjlist li{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;background:var(--bg)}
 #cjlist small{color:var(--mut)}#cjlist p{margin:4px 0 0;white-space:pre-wrap}
@@ -213,6 +219,14 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
     <p class="hint2">刪除的客戶會在這裡保留 30 天，之後自動清除。</p>
     <ul id="trashlist"></ul>
     <div class="acts"><button type="button" id="trashclose">關閉</button></div>
+  </div>
+</dialog>
+<dialog id="jv" aria-label="談話內容">
+  <div class="tw">
+    <small id="jvmeta"></small>
+    <h2 id="jvname"></h2>
+    <div id="jvbody"></div>
+    <div class="acts"><button type="button" id="jvedit">編輯這筆</button><button type="button" class="pri" id="jvclose">關閉</button></div>
   </div>
 </dialog>
 <dialog id="lb" aria-label="照片"><img id="lbimg" alt=""><button type="button" id="lbclose">關閉</button></dialog>
@@ -311,7 +325,7 @@ async function savePhoto(file){
 // 把畫面上 data-pid 的 <img> 補上解密後的圖片
 async function hydrate(root){for(const im of root.querySelectorAll('img[data-pid]:not([src])')){const u=await photoURL(im.dataset.pid).catch(()=>null);if(u)im.src=u;else im.alt='照片遺失'}}
 const thumbsHTML=ids=>ids&&ids.length?`<div class="thumbs">${ids.map(p=>`<img data-pid="${esc(p)}" alt="照片" loading="lazy">`).join('')}</div>`:'';
-document.addEventListener('click',e=>{const im=e.target.closest('.thumbs img[src],#jphotos img[src]');if(!im)return;$('lbimg').src=im.src;$('lb').showModal()});
+document.addEventListener('click',e=>{const im=e.target.closest('.thumbs img[src],#jphotos img[src],#jvbody .full img[src]');if(!im)return;$('lbimg').src=im.src;$('lb').showModal()});
 $('lbclose').onclick=()=>$('lb').close();
 $('lb').addEventListener('click',e=>{if(e.target===$('lb'))$('lb').close()});
 
@@ -427,9 +441,9 @@ function open(id){
  $('f-kind').value=c.kind||'';kindVis();
  $('f-pc').checked=!!c.pc;
  $('del').hidden=!id;
- const talks=id?[...jrows.values()].filter(j=>!j.deletedAt&&(j.clientId===id||(!j.clientId&&j.clientName&&j.clientName===c.name))).sort((a,b)=>((b.date||'')+(b.time||''))<((a.date||'')+(a.time||''))?-1:1):[];
+ const talks=id?[...jrows.entries()].filter(([,j])=>!j.deletedAt&&(j.clientId===id||(!j.clientId&&j.clientName&&j.clientName===c.name))).sort(([,a],[,b])=>((b.date||'')+(b.time||''))<((a.date||'')+(a.time||''))?-1:1):[];
  $('cjwrap').hidden=!talks.length;
- $('cjlist').innerHTML=talks.map(j=>`<li><small>${esc(j.date)}${j.time?' '+esc(j.time):''}・${esc(j.type)}</small>${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${thumbsHTML(j.photos)}</li>`).join('');
+ $('cjlist').innerHTML=talks.map(([jid,j])=>`<li data-jv="${esc(jid)}" tabindex="0"><small>${esc(j.date)}${j.time?' '+esc(j.time):''}・${esc(j.type)}</small>${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${thumbsHTML(j.photos)}<span class="more">點開看完整內容 ›</span></li>`).join('');
  hydrate($('cjlist'));
  renderStageLog(c);
  $('dlg').showModal();$('f-name').focus();
@@ -525,11 +539,24 @@ $('jf').addEventListener('submit',e=>{
 $('jcancel').onclick=jreset;
 $('jlist').addEventListener('click',e=>{
  const b=e.target.closest('[data-je]');if(!b)return;const id=b.closest('[data-jid]').dataset.jid;const j=jrows.get(id);if(!j)return;
- if(b.dataset.je==='edit'){jedit=id;$('j-time').value=j.time||'';$('j-type').value=j.type||'其他';$('j-client').value=j.clientName||'';$('j-content').value=j.content||'';$('j-next').value=j.next||'';$('j-ndate').value=j.ndate||'';$('j-sync').checked=false;jph=[...(j.photos||[])];drawJph();
-  $('jft').textContent='編輯紀錄';$('jsave').textContent='儲存';$('jcancel').hidden=false;$('j-content').focus();return}
+ if(b.dataset.je==='edit'){jEdit(id);return}
  jrows.set(id,{...j,deletedAt:Date.now(),updatedAt:Date.now()});render();persist();
  toast('',id,'已刪除一筆日誌',()=>{const x={...jrows.get(id)};delete x.deletedAt;x.updatedAt=Date.now();jrows.set(id,x);render();persist()});
 });
+function jEdit(id){const j=jrows.get(id);if(!j)return;jedit=id;$('j-time').value=j.time||'';$('j-type').value=j.type||'其他';$('j-client').value=j.clientName||'';$('j-content').value=j.content||'';$('j-next').value=j.next||'';$('j-ndate').value=j.ndate||'';$('j-sync').checked=false;jph=[...(j.photos||[])];drawJph();
+ $('jft').textContent='編輯紀錄';$('jsave').textContent='儲存';$('jcancel').hidden=false;$('j-content').focus()}
+let jvId=null;
+function openTalk(id){
+ const j=jrows.get(id);if(!j)return;jvId=id;
+ $('jvmeta').textContent=`${j.date||''}${j.time?' '+j.time:''}・${j.type||''}`;
+ $('jvname').textContent=j.clientName||'（未指定客戶）';
+ $('jvbody').innerHTML=`${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${j.photos&&j.photos.length?`<div class="full">${j.photos.map(p=>`<img data-pid="${esc(p)}" alt="照片">`).join('')}</div>`:''}`||'<p>（沒有內容）</p>';
+ hydrate($('jvbody'));$('jv').showModal();
+}
+$('cjlist').addEventListener('click',e=>{if(e.target.closest('.thumbs img'))return;const li=e.target.closest('[data-jv]');if(li)openTalk(li.dataset.jv)});
+$('cjlist').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('[data-jv]');if(li)openTalk(li.dataset.jv)}});
+$('jvclose').onclick=()=>$('jv').close();
+$('jvedit').onclick=()=>{const id=jvId,j=jrows.get(id);$('jv').close();$('dlg').close();if(!j)return;location.hash='#journal';jday=j.date||today();renderJournal();jEdit(id);scrollTo(0,0)};
 const setDay=d=>{if(!d)return;jday=d;if(!jedit)jreset();renderJournal()};
 $('jprev').onclick=()=>setDay(addDays(jday,-1));$('jnext').onclick=()=>setDay(addDays(jday,1));$('jtoday').onclick=()=>setDay(today());
 $('jday').addEventListener('change',e=>setDay(e.target.value));
