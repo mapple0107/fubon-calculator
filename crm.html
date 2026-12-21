@@ -112,6 +112,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>電話<input id="f-phone" inputmode="tel" autocomplete="off"></label>
       <label>來源<input id="f-src" placeholder="轉介、活動、陌開…" autocomplete="off"></label>
     </div>
+    <label>生日<input id="f-bday" placeholder="例：1990-04-26" autocomplete="off"></label>
     <div class="row">
       <label>目前階段<select id="f-stage"></select></label>
       <label>預估金額<input id="f-amt" inputmode="numeric" placeholder="例：300萬" autocomplete="off"></label>
@@ -178,7 +179,7 @@ $('f-stage').innerHTML=S.map((s,i)=>`<option value="${i}">${i<6?String(i+1).padS
 function render(){
  const list=[...rows.entries()].map(([id,v])=>({id,...v}));
  const ql=q.trim().toLowerCase();
- const vis=ql?list.filter(c=>[c.name,c.phone,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
+ const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
  const t=today();
  const cnt=S.map((_,i)=>list.filter(c=>+c.stage===i).length);
  $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}</small><strong>${cnt[i]}</strong></div>`).join('');
@@ -228,7 +229,7 @@ $('board').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll
 $('board').addEventListener('dragover',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();document.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));col.classList.add('over')});
 $('board').addEventListener('drop',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();move(dragId,+col.dataset.i)});
 
-const F=['name','phone','src','amt','next','date','addr','note'];
+const F=['name','phone','bday','src','amt','next','date','addr','note'];
 function open(id){
  editing=id;const c=id?rows.get(id):{stage:0};
  $('ft').textContent=id?'編輯客戶':'新增客戶';
@@ -287,7 +288,7 @@ $('exp').onclick=async()=>{
 };
 // CSV 客戶名單匯入：第一列是標題，認得中文或英文欄名。同姓名＋電話的客戶會更新，不會重複。
 const COLS={name:['name','姓名','客戶姓名','要保人','被保人','客戶'],phone:['phone','電話','手機','行動電話','聯絡電話','市話'],
- src:['src','來源','客戶來源'],amt:['amt','金額','預估金額','保費','年繳保費'],next:['next','下一步','下一步行動'],
+ bday:['bday','生日','出生日期','生日(西元)'],src:['src','來源','客戶來源'],amt:['amt','金額','預估金額','保費','年繳保費'],next:['next','下一步','下一步行動'],
  date:['date','日期','下次聯絡日'],addr:['addr','地址','通訊地址','住址','戶籍地址'],note:['note','備註','說明'],stage:['stage','階段']};
 function parseCSV(t){
  t=t.replace(/^\ufeff/,'');const out=[];let row=[],f='',qt=false;
