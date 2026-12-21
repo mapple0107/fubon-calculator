@@ -6,7 +6,7 @@
 //
 // 第二組「本人密碼」：用它解鎖會多看到首頁的 CRM 入口。
 // 這裡只存它的 SHA-256 雜湊，不存明文。CRM 的客戶資料本身不在這個網站裡，
-// 由 Claude 帳號登入保護，這組密碼只決定入口卡片顯不顯示。
+// 而是加密存在本人裝置的瀏覽器（見 crm.html）。要改本人密碼，這裡和 crm.html 的 OWNER_HASH 都要換，舊資料要先匯出。
 (function () {
   const SITE_PASSWORD = "0988";
   const OWNER_PASSWORD_SHA256 = "0e0b0d1ee85722d11d3fec998f6197f92b114058515ce34802bef8972c7d27c7";
