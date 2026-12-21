@@ -73,6 +73,11 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 .imp{display:inline-flex;align-items:center;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;color:var(--ink);font-size:16px}
 #lf{display:flex;gap:8px;margin:16px 0}#lf input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
 .top{flex-wrap:wrap}
+.kf{display:flex;gap:4px;flex-wrap:wrap}
+.kf button{min-height:32px;padding:0 10px;font-size:13px;background:transparent;color:#fff;border-color:#f5e6cc88}
+.kf button[aria-pressed=true]{background:#fff;color:var(--s5);border-color:#fff;font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:#f5e6cc;color:#6b450f;margin-left:6px;vertical-align:2px}
+.fs small i{font-style:normal;opacity:.85}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
 </style>
@@ -117,6 +122,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>目前階段<select id="f-stage"></select></label>
       <label>預估金額<input id="f-amt" inputmode="numeric" placeholder="例：300萬" autocomplete="off"></label>
     </div>
+    <label id="kindrow">成交類型<select id="f-kind"><option value="">自己成交</option><option value="service">服務件</option></select></label>
     <div class="row">
       <label>下一步行動<input id="f-next" placeholder="例：約初訪、確認議題" autocomplete="off"></label>
       <label>日期<input id="f-date" type="date"></label>
@@ -141,7 +147,8 @@ const S=[
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-let rows=new Map(),db=null,editing=null,q='';
+let rows=new Map(),db=null,editing=null,q='',kf='all';
+const isSvc=c=>c.kind==='service';
 
 // storage: 存在這台裝置的瀏覽器裡，用本人密碼加密（AES-GCM）。客戶資料不會上傳到任何地方，也不在 GitHub 上。
 const OWNER_HASH="0e0b0d1ee85722d11d3fec998f6197f92b114058515ce34802bef8972c7d27c7";
@@ -182,7 +189,8 @@ function render(){
  const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
  const t=today();
  const cnt=S.map((_,i)=>list.filter(c=>+c.stage===i).length);
- $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}</small><strong>${cnt[i]}</strong></div>`).join('');
+ const svc=list.filter(c=>+c.stage===5&&isSvc(c)).length;
+ $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}${i===5&&svc?`<i>（服務件 ${svc}）</i>`:''}</small><strong>${cnt[i]}</strong></div>`).join('');
  const empty=S.slice(0,5).filter((_,i)=>!cnt[i]).map(s=>s.n);
  const late=list.filter(c=>+c.stage<5&&c.date&&c.date<t).length;
  const msgs=[];
@@ -190,11 +198,13 @@ function render(){
  if(late)msgs.push(`${late} 位客戶的下一步已逾期`);
  $('alert').textContent=msgs.join('　·　');
  $('board').innerHTML=S.map((s,i)=>{
-  const cs=vis.filter(c=>+c.stage===i).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1);
+  const all=vis.filter(c=>+c.stage===i);
+  const cs=(i===5&&kf!=='all'?all.filter(c=>kf==='service'?isSvc(c):!isSvc(c)):all).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1);
   return `<section class="col ${i===5?'dark':''} ${i===6?'park':''}" style="--sc:var(--s${i});${i===5?'background:var(--s5)':''}" data-i="${i}">
    <div class="ch"><h2>${s.n}</h2><span>${cs.length}</span></div><div class="hint">${s.h}</div>
+   ${i===5?`<div class="kf" role="group" aria-label="成交類型">${[['all','全部',all.length],['own','自己成交',all.filter(c=>!isSvc(c)).length],['service','服務件',all.filter(isSvc).length]].map(([k,n,m])=>`<button data-kf="${k}" aria-pressed="${kf===k}">${n} ${m}</button>`).join('')}</div>`:''}
    ${cs.map(c=>`<article class="cl" draggable="true" tabindex="0" data-id="${esc(c.id)}">
-     <b>${esc(c.name)}</b>
+     <b>${esc(c.name)}${i===5&&isSvc(c)?'<span class="tag">服務件</span>':''}</b>
      ${c.next?`<div class="nx">${esc(c.next)}</div>`:''}
      ${c.date?`<div class="dt ${i<5&&c.date<t?'late':''}">${esc(c.date)}${i<5&&c.date<t?' 已逾期':c.date===t?' 今天':''}</div>`:''}
      <div class="mv">
@@ -216,6 +226,7 @@ function move(id,to){
 }
 
 $('board').addEventListener('click',e=>{
+ const k=e.target.closest('button[data-kf]');if(k){kf=k.dataset.kf;render();return}
  const card=e.target.closest('.cl');if(!card)return;const id=card.dataset.id;const c=rows.get(id);
  const b=e.target.closest('button[data-mv]');
  if(b){const m=b.dataset.mv;
@@ -235,10 +246,13 @@ function open(id){
  $('ft').textContent=id?'編輯客戶':'新增客戶';
  F.forEach(k=>$('f-'+k).value=c[k]||'');
  $('f-stage').value=c.stage??0;
+ $('f-kind').value=c.kind||'';kindVis();
  $('del').hidden=!id;
  $('log').innerHTML=(c.log||[]).slice().reverse().map(l=>`<li>${new Date(l.t).toLocaleDateString('zh-TW')}　${esc(S[l.from]?.n)} → ${esc(S[l.to]?.n)}</li>`).join('');
  $('dlg').showModal();$('f-name').focus();
 }
+function kindVis(){$('kindrow').hidden=+$('f-stage').value!==5}
+$('f-stage').addEventListener('change',kindVis);
 $('add').onclick=()=>open(null);
 $('cancel').onclick=()=>$('dlg').close();
 let delArm=false;
@@ -255,6 +269,7 @@ $('f').addEventListener('submit',e=>{
  const st=+$('f-stage').value;
  if(editing&&+old.stage!==st){c.log=[...(old.log||[]),{t:Date.now(),from:+old.stage,to:st}].slice(-50);if(st===6)c.parkedFrom=+old.stage}
  c.stage=st;c.updatedAt=Date.now();
+ if(st===5)c.kind=$('f-kind').value;
  put(id,c);$('dlg').close();
 });
 $('q').addEventListener('input',e=>{q=e.target.value;render()});
