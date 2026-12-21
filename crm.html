@@ -113,6 +113,22 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 #jlist .jn{font-size:14px;color:var(--acc2);font-weight:700}
 #jlist .ja{display:flex;gap:6px;margin-top:8px}#jlist .ja button{min-height:34px;font-size:13px;padding:0 10px}
 .cj{font-size:13px;color:var(--mut);margin:0;padding-left:18px}
+.ph{display:grid;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:10px}
+.ph small{color:var(--mut);font-size:13px}
+#jphotos{display:flex;gap:8px;flex-wrap:wrap}#jphotos:empty{display:none}
+#jphotos div{position:relative}#jphotos img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}
+#jphotos button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:14px;line-height:1}
+.phadd{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;font-weight:700;width:fit-content;padding:0 14px}
+.ph.drop{border-color:var(--acc2);background:var(--s0)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--s0);display:block}
+#lb{width:auto;max-width:96vw;max-height:94vh;padding:8px;background:#111;text-align:center}
+#lb img{max-width:92vw;max-height:84vh;display:block;margin:auto;border-radius:6px}
+#lb button{margin-top:8px;background:#222;color:#fff;border-color:#444}
+.cjh{margin:4px 0 0;font-size:18px}
+#cjlist{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px;max-height:45vh;overflow:auto;font-size:14px;color:var(--ink)}
+#cjlist li{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;background:var(--bg)}
+#cjlist small{color:var(--mut)}#cjlist p{margin:4px 0 0;white-space:pre-wrap}
 @media(max-width:800px){.jwrap{grid-template-columns:1fr}#week button{height:72px;padding:6px}#week button strong{font-size:18px}}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
@@ -173,6 +189,11 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>下一步<input id="j-next" placeholder="例：下週送建議書" autocomplete="off"></label>
       <label>下一步日期<input id="j-ndate" type="date"></label>
     </div>
+    <div class="ph">
+      <div id="jphotos"></div>
+      <label class="phadd">＋ 加入照片<input type="file" id="j-file" accept="image/*" multiple hidden></label>
+      <small>也可以直接在這裡貼上（Cmd+V）截圖或照片</small>
+    </div>
     <label class="chk"><input type="checkbox" id="j-sync" checked> 同步更新這位客戶在看板上的下一步</label>
     <div class="acts"><button type="button" id="jcancel" hidden>取消編輯</button><button class="pri" id="jsave">記下來</button></div>
   </form>
@@ -194,9 +215,11 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
     <div class="acts"><button type="button" id="trashclose">關閉</button></div>
   </div>
 </dialog>
+<dialog id="lb" aria-label="照片"><img id="lbimg" alt=""><button type="button" id="lbclose">關閉</button></dialog>
 <dialog id="dlg">
   <form id="f" method="dialog">
     <h2 id="ft">新增客戶</h2>
+    <section id="cjwrap" hidden><h3 class="cjh">談話紀錄</h3><ol class="cj" id="cjlist"></ol></section>
     <label>姓名<input id="f-name" required autocomplete="off"></label>
     <div class="row">
       <label>電話<input id="f-phone" inputmode="tel" autocomplete="off"></label>
@@ -216,7 +239,6 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
     <label>地址<input id="f-addr" autocomplete="off"></label>
     <label>備註<textarea id="f-note" rows="3"></textarea></label>
     <ul id="log"></ul>
-    <ol class="cj" id="cjlist"></ol>
     <div class="acts">
       <button type="button" id="del">刪除</button>
       <button type="button" id="cancel">取消</button>
@@ -261,7 +283,38 @@ async function open_(vault,key){
 }
 // 資料格式：v2 = {__v:2, clients, journal}；舊版只有客戶物件，讀取時自動轉換
 const pack=()=>({__v:2,clients:Object.fromEntries(rows),journal:Object.fromEntries(jrows)});
-const unpack=d=>d&&d.__v===2?{clients:d.clients||{},journal:d.journal||{}}:{clients:d||{},journal:{}};
+const unpack=d=>d&&d.__v===2?{clients:d.clients||{},journal:d.journal||{},photos:d.photos||{}}:{clients:d||{},journal:{},photos:{}};
+// ===== 照片：壓縮後加密存在 IndexedDB（localStorage 放不下照片）=====
+let idbP=null;
+function idb(){return idbP||(idbP=new Promise((ok,no)=>{const r=indexedDB.open('mapleCrm',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function idbDo(mode,fn){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('photos',mode);const st=t.objectStore('photos');const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+const pGet=id=>idbDo('readonly',st=>st.get(id));
+const pPut=(id,v)=>idbDo('readwrite',st=>st.put(v,id));
+const pDel=id=>idbDo('readwrite',st=>st.delete(id));
+async function pEncrypt(buf,key=cryptoKey){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv,ct:new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,buf))}}
+async function pDecrypt(rec,key=cryptoKey){return crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv},key,rec.ct)}
+const urlCache=new Map();
+async function photoURL(id){
+ if(urlCache.has(id))return urlCache.get(id);
+ const rec=await pGet(id);if(!rec)return null;
+ const u=URL.createObjectURL(new Blob([await pDecrypt(rec)],{type:'image/jpeg'}));urlCache.set(id,u);return u;
+}
+function compress(file){return new Promise((ok,no)=>{
+ const u=URL.createObjectURL(file);const im=new Image();
+ im.onload=()=>{const M=1600,r=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('壓縮失敗')),'image/jpeg',0.82)};
+ im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('讀不到這張圖片'))};im.src=u})}
+async function savePhoto(file){
+ const blob=await compress(file);const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ await pPut(id,await pEncrypt(await blob.arrayBuffer()));urlCache.set(id,URL.createObjectURL(blob));return id;
+}
+// 把畫面上 data-pid 的 <img> 補上解密後的圖片
+async function hydrate(root){for(const im of root.querySelectorAll('img[data-pid]:not([src])')){const u=await photoURL(im.dataset.pid).catch(()=>null);if(u)im.src=u;else im.alt='照片遺失'}}
+const thumbsHTML=ids=>ids&&ids.length?`<div class="thumbs">${ids.map(p=>`<img data-pid="${esc(p)}" alt="照片" loading="lazy">`).join('')}</div>`:'';
+document.addEventListener('click',e=>{const im=e.target.closest('.thumbs img[src],#jphotos img[src]');if(!im)return;$('lbimg').src=im.src;$('lb').showModal()});
+$('lbclose').onclick=()=>$('lb').close();
+$('lb').addEventListener('click',e=>{if(e.target===$('lb'))$('lb').close()});
+
 let saving=Promise.resolve();
 function persist(){
  saving=saving.then(async()=>{
@@ -275,7 +328,7 @@ const TRASH_DAYS=30;
 function del(id){const c=rows.get(id);if(!c)return;put(id,{...c,deletedAt:Date.now(),updatedAt:Date.now()});toast(c.name,id)}
 function restore(id){const c={...rows.get(id)};if(!c)return;delete c.deletedAt;c.updatedAt=Date.now();put(id,c)}
 function purge(id){rows.delete(id);render();persist()}
-function purgeOld(){const lim=Date.now()-TRASH_DAYS*864e5;let n=0;for(const m of [rows,jrows])for(const [id,c] of m)if(c.deletedAt&&c.deletedAt<lim){m.delete(id);n++}if(n)persist()}
+function purgeOld(){const lim=Date.now()-TRASH_DAYS*864e5;let n=0;for(const m of [rows,jrows])for(const [id,c] of m)if(c.deletedAt&&c.deletedAt<lim){(c.photos||[]).forEach(p=>pDel(p).catch(()=>{}));m.delete(id);n++}if(n)persist()}
 let toastT=null;
 function toast(name,id,msg,undoFn){
  const t=$('toast');$('toastmsg').textContent=msg||('已刪除 '+(name||'')+'，可在回收筒找回');
@@ -374,7 +427,10 @@ function open(id){
  $('f-kind').value=c.kind||'';kindVis();
  $('f-pc').checked=!!c.pc;
  $('del').hidden=!id;
- $('cjlist').innerHTML=id?[...jrows.values()].filter(j=>!j.deletedAt&&j.clientId===id).sort((a,b)=>(b.date+b.time)<(a.date+a.time)?-1:1).slice(0,10).map(j=>`<li>${esc(j.date)} ${esc(j.type)}：${esc(j.content||j.next||'')}</li>`).join(''):'';
+ const talks=id?[...jrows.values()].filter(j=>!j.deletedAt&&(j.clientId===id||(!j.clientId&&j.clientName&&j.clientName===c.name))).sort((a,b)=>((b.date||'')+(b.time||''))<((a.date||'')+(a.time||''))?-1:1):[];
+ $('cjwrap').hidden=!talks.length;
+ $('cjlist').innerHTML=talks.map(j=>`<li><small>${esc(j.date)}${j.time?' '+esc(j.time):''}・${esc(j.type)}</small>${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${thumbsHTML(j.photos)}</li>`).join('');
+ hydrate($('cjlist'));
  renderStageLog(c);
  $('dlg').showModal();$('f-name').focus();
 }
@@ -432,15 +488,33 @@ function renderJournal(){
   <div class="jm">${j.time?`<small>${esc(j.time)}</small>`:''}<span class="jt">${esc(j.type)}</span><b>${esc(j.clientName||'（未指定客戶）')}</b></div>
   ${j.content?`<p>${esc(j.content)}</p>`:''}
   ${j.next?`<div class="jn">下一步：${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</div>`:''}
+  ${thumbsHTML(j.photos)}
   <div class="ja"><button data-je="edit">編輯</button><button data-je="del" class="bad">刪除</button></div></li>`).join('')||'<li class="none" style="border:0;background:none">這天還沒有紀錄。左邊寫下第一筆吧。</li>';
+ hydrate($('jlist'));
  $('clist').innerHTML=liveClients().map(([,c])=>`<option value="${esc(c.name)}">`).join('');
 }
-function jreset(){jedit=null;$('jf').reset();$('j-sync').checked=true;$('jft').textContent='新增一筆';$('jsave').textContent='記下來';$('jcancel').hidden=true;
+let jph=[];
+function drawJph(){$('jphotos').innerHTML=jph.map((p,i)=>`<div><img data-pid="${esc(p)}" alt="照片"><button type="button" data-rm="${i}" aria-label="移除照片">×</button></div>`).join('');hydrate($('jphotos'))}
+async function addFiles(files){
+ const imgs=[...files].filter(f=>f.type.startsWith('image/'));if(!imgs.length)return false;
+ $('status').textContent='照片處理中…';
+ for(const f of imgs){try{jph.push(await savePhoto(f));drawJph()}catch(err){$('status').textContent='照片加入失敗：'+err.message}}
+ $('status').textContent='照片已加入，按「記下來」才會存進這筆紀錄。';return true;
+}
+$('j-file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('jphotos').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;jph.splice(+b.dataset.rm,1);drawJph()});
+document.addEventListener('paste',e=>{if($('v-journal').hidden||!$('app')||$('app').hidden)return;const fs=[...(e.clipboardData?.files||[])];if(fs.some(f=>f.type.startsWith('image/'))){e.preventDefault();addFiles(fs)}});
+const phBox=document.querySelector('.ph');
+phBox.addEventListener('dragover',e=>{e.preventDefault();phBox.classList.add('drop')});
+phBox.addEventListener('dragleave',()=>phBox.classList.remove('drop'));
+phBox.addEventListener('drop',e=>{e.preventDefault();phBox.classList.remove('drop');addFiles(e.dataTransfer.files)});
+function jreset(){jedit=null;jph=[];drawJph();$('jf').reset();$('j-sync').checked=true;$('jft').textContent='新增一筆';$('jsave').textContent='記下來';$('jcancel').hidden=true;
  const n=new Date();$('j-time').value=jday===today()?String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'):''}
 $('jf').addEventListener('submit',e=>{
  e.preventDefault();
- const v={time:$('j-time').value,type:$('j-type').value,clientName:$('j-client').value.trim(),content:$('j-content').value.trim(),next:$('j-next').value.trim(),ndate:$('j-ndate').value};
- if(!v.clientName&&!v.content&&!v.next)return;
+ const v={time:$('j-time').value,type:$('j-type').value,clientName:$('j-client').value.trim(),content:$('j-content').value.trim(),next:$('j-next').value.trim(),ndate:$('j-ndate').value,photos:[...jph]};
+ if(!v.clientName&&!v.content&&!v.next&&!v.photos.length)return;
+ if(jedit){const was=jrows.get(jedit)?.photos||[];was.filter(p=>!v.photos.includes(p)).forEach(p=>pDel(p).catch(()=>{}))}
  const hit=clientByName(v.clientName);v.clientId=hit?hit[0]:null;
  const id=jedit||('j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
  const old=jedit?jrows.get(jedit):{createdAt:Date.now(),date:jday};
@@ -451,7 +525,7 @@ $('jf').addEventListener('submit',e=>{
 $('jcancel').onclick=jreset;
 $('jlist').addEventListener('click',e=>{
  const b=e.target.closest('[data-je]');if(!b)return;const id=b.closest('[data-jid]').dataset.jid;const j=jrows.get(id);if(!j)return;
- if(b.dataset.je==='edit'){jedit=id;$('j-time').value=j.time||'';$('j-type').value=j.type||'其他';$('j-client').value=j.clientName||'';$('j-content').value=j.content||'';$('j-next').value=j.next||'';$('j-ndate').value=j.ndate||'';$('j-sync').checked=false;
+ if(b.dataset.je==='edit'){jedit=id;$('j-time').value=j.time||'';$('j-type').value=j.type||'其他';$('j-client').value=j.clientName||'';$('j-content').value=j.content||'';$('j-next').value=j.next||'';$('j-ndate').value=j.ndate||'';$('j-sync').checked=false;jph=[...(j.photos||[])];drawJph();
   $('jft').textContent='編輯紀錄';$('jsave').textContent='儲存';$('jcancel').hidden=false;$('j-content').focus();return}
  jrows.set(id,{...j,deletedAt:Date.now(),updatedAt:Date.now()});render();persist();
  toast('',id,'已刪除一筆日誌',()=>{const x={...jrows.get(id)};delete x.deletedAt;x.updatedAt=Date.now();jrows.set(id,x);render();persist()});
@@ -479,10 +553,13 @@ $('lf').addEventListener('submit',async e=>{
  importPw=pw;
 });
 let importPw=null;
-$('logout').onclick=()=>{cryptoKey=null;importPw=null;rows=new Map();jrows=new Map();render();$('app').hidden=true;$('gate').hidden=false;$('gmsg').textContent='已鎖上。請輸入本人密碼';$('pw').focus()};
+$('logout').onclick=()=>{cryptoKey=null;importPw=null;rows=new Map();jrows=new Map();for(const u of urlCache.values())URL.revokeObjectURL(u);urlCache.clear();render();$('app').hidden=true;$('gate').hidden=false;$('gmsg').textContent='已鎖上。請輸入本人密碼';$('pw').focus()};
 $('exp').onclick=async()=>{
  await saving;
- const data=JSON.stringify(await seal(pack()));
+ $('status').textContent='備份準備中…';
+ const photos={};
+ for(const j of jrows.values())for(const p of j.photos||[]){const r=await pGet(p).catch(()=>null);if(r)photos[p]={iv:b64(r.iv),ct:b64(r.ct)}}
+ const data=JSON.stringify(await seal({...pack(),photos}));
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  a.download='銷售水線CRM備份-'+today()+'.json';
@@ -538,6 +615,10 @@ $('imp').addEventListener('change',async e=>{
    const cur=rows.get(id);
    if(!cur){rows.set(id,v);added++}
    else if((v.updatedAt||0)>(cur.updatedAt||0)){rows.set(id,v);updated++}
+  }
+  for(const [pid,r] of Object.entries(data.photos)){
+   if(await pGet(pid).catch(()=>null))continue;
+   try{const buf=await pDecrypt({iv:unb64(r.iv),ct:unb64(r.ct)},key);await pPut(pid,await pEncrypt(buf))}catch{}
   }
   for(const [id,v] of Object.entries(data.journal)){
    const cur=jrows.get(id);
