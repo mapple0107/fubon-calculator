@@ -18,7 +18,12 @@
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  // 清掉舊版 #owner 做法留下的旗標（舊版會讓這台裝置不管用哪組密碼都顯示 CRM）
+  try { localStorage.removeItem('mapleOwnerDevice'); } catch (e) {}
+
   function announceRole() {
+    const crm = document.getElementById('crm-card');
+    if (crm) crm.hidden = sessionStorage.getItem(ROLE_KEY) !== 'owner';
     window.dispatchEvent(new CustomEvent('maple-role', { detail: sessionStorage.getItem(ROLE_KEY) || 'guest' }));
   }
 
