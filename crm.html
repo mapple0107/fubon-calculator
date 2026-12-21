@@ -63,7 +63,9 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 #del{margin-right:auto;color:var(--bad)}
-#log{font-size:13px;color:var(--mut);margin:0;padding-left:18px;max-height:120px;overflow:auto}
+#log{font-size:13px;color:var(--mut);margin:0;padding:0;list-style:none;max-height:160px;overflow:auto}
+#log li{display:flex;align-items:center;gap:8px;padding:2px 0}#log li span{flex:1}
+#log button{min-height:32px;padding:0 10px;font-size:12px;color:var(--bad)}
 #status{max-width:1400px;margin:auto;padding:0 20px 20px;font-size:13px;color:var(--mut)}
 #gate{min-height:100vh;display:grid;place-items:center;padding:20px}
 .gcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:36px 28px;text-align:center;width:min(420px,100%)}
@@ -326,12 +328,27 @@ function render(){
   </section>`}).join('');
 }
 
+// 階段紀錄：10 分鐘內把客戶移回原本那站，視為按錯，兩筆互相抵消不留紀錄
+function addLog(log,from,to){
+ log=[...(log||[])];const last=log[log.length-1];
+ if(last&&last.from===to&&last.to===from&&Date.now()-last.t<10*60*1000){log.pop();return log}
+ return [...log,{t:Date.now(),from,to}].slice(-50);
+}
+function renderStageLog(c){
+ $('log').innerHTML=(c.log||[]).map((l,i)=>[l,i]).reverse().map(([l,i])=>`<li><span>${new Date(l.t).toLocaleDateString('zh-TW')}　${esc(S[l.from]?.n)} → ${esc(S[l.to]?.n)}</span><button type="button" data-li="${i}" aria-label="刪除這筆紀錄">刪除</button></li>`).join('');
+}
+$('log').addEventListener('click',e=>{
+ const b=e.target.closest('[data-li]');if(!b||!editing)return;
+ if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='確定刪除？';setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent='刪除'}},3000);return}
+ const c={...rows.get(editing)};const log=[...(c.log||[])];log.splice(+b.dataset.li,1);c.log=log;c.updatedAt=Date.now();
+ rows.set(editing,c);persist();renderStageLog(c);render();
+});
 function move(id,to){
  const c={...rows.get(id)};if(!c)return;
  const from=+c.stage;if(from===to)return;
  if(to===6)c.parkedFrom=from;
  c.stage=to;c.updatedAt=Date.now();
- c.log=[...(c.log||[]),{t:Date.now(),from,to}].slice(-50);
+ c.log=addLog(c.log,from,to);
  put(id,c);
 }
 
@@ -361,7 +378,7 @@ function open(id){
  $('f-pc').checked=!!c.pc;
  $('del').hidden=!id;
  $('cjlist').innerHTML=id?[...jrows.values()].filter(j=>!j.deletedAt&&j.clientId===id).sort((a,b)=>(b.date+b.time)<(a.date+a.time)?-1:1).slice(0,10).map(j=>`<li>${esc(j.date)} ${esc(j.type)}：${esc(j.content||j.next||'')}</li>`).join(''):'';
- $('log').innerHTML=(c.log||[]).slice().reverse().map(l=>`<li>${new Date(l.t).toLocaleDateString('zh-TW')}　${esc(S[l.from]?.n)} → ${esc(S[l.to]?.n)}</li>`).join('');
+ renderStageLog(c);
  $('dlg').showModal();$('f-name').focus();
 }
 function kindVis(){$('kindrow').hidden=+$('f-stage').value!==5}
@@ -389,7 +406,7 @@ $('f').addEventListener('submit',e=>{
  const old=editing?rows.get(editing):{createdAt:Date.now(),log:[]};
  const c={...old};F.forEach(k=>c[k]=$('f-'+k).value.trim());
  const st=+$('f-stage').value;
- if(editing&&+old.stage!==st){c.log=[...(old.log||[]),{t:Date.now(),from:+old.stage,to:st}].slice(-50);if(st===6)c.parkedFrom=+old.stage}
+ if(editing&&+old.stage!==st){c.log=addLog(old.log,+old.stage,st);if(st===6)c.parkedFrom=+old.stage}
  c.stage=st;c.updatedAt=Date.now();
  if(st===5)c.kind=$('f-kind').value;
  c.pc=$('f-pc').checked;
