@@ -142,6 +142,16 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 .nextbox{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:light-dark(#e9f1fb,#16222f);border:1px solid light-dark(#c3d6ee,#2c4560);border-radius:10px;padding:8px 12px;margin:8px 0;color:light-dark(#1f4b7a,#a9c8ec);font-weight:700}
 .nextbox b{font-size:12px;background:light-dark(#1f4b7a,#a9c8ec);color:light-dark(#fff,#16222f);border-radius:99px;padding:1px 8px}
 .nextbox .nd{font-size:14px;font-weight:500;opacity:.85}
+.rel{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0;display:grid;gap:8px}
+.rel legend{font-size:14px;color:var(--mut);padding:0 4px}
+#rels{display:grid;gap:8px}#rels:empty{display:none}
+.rr{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.rr select,.rr input{font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.rr button{min-height:44px;padding:0 12px}.rr .go{font-size:13px;color:var(--acc2);font-weight:700}
+#reladd{justify-self:start;min-height:40px}
+#relback{font-size:14px;color:var(--mut)}#relback:empty{display:none}
+#relback button{min-height:32px;padding:0 10px;font-size:13px;margin:2px 4px 0 0}
+.cl .rl{font-size:13px;color:var(--mut);margin-top:2px}
 @media(max-width:800px){.jwrap{grid-template-columns:1fr}#week button{height:72px;padding:6px}#week button strong{font-size:18px}}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
@@ -257,6 +267,12 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>下一步行動<input id="f-next" placeholder="例：約初訪、確認議題" autocomplete="off"></label>
       <label>日期<input id="f-date" type="date"></label>
     </div>
+    <fieldset class="rel">
+      <legend>家人關係</legend>
+      <div id="rels"></div>
+      <div id="relback"></div>
+      <button type="button" id="reladd">＋ 新增關係</button>
+    </fieldset>
     <label>地址<input id="f-addr" autocomplete="off"></label>
     <label>備註<textarea id="f-note" rows="3"></textarea></label>
     <ul id="log"></ul>
@@ -369,7 +385,7 @@ function render(){
  renderTrash();
  const list=[...rows.entries()].filter(([,v])=>!v.deletedAt).map(([id,v])=>({id,...v}));
  const ql=q.trim().toLowerCase();
- const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
+ const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr,...(c.rel||[]).map(r=>r.name)].join(' ').toLowerCase().includes(ql)):list;
  const t=today();
  const cnt=S.map((_,i)=>list.filter(c=>+c.stage===i).length);
  const svc=list.filter(c=>+c.stage===5&&isSvc(c)).length;
@@ -388,6 +404,7 @@ function render(){
    ${i===0?`<div class="kf" role="group" aria-label="客戶類型">${[['all','全部',all.length],['life','一般',all.filter(c=>!isPc(c)).length],['pc','產險客戶',all.filter(isPc).length]].map(([k,n,m])=>`<button data-kf0="${k}" aria-pressed="${kf0===k}">${n} ${m}</button>`).join('')}</div>`:''}
    ${cs.map(c=>`<article class="cl" draggable="true" tabindex="0" data-id="${esc(c.id)}">
      <b>${esc(c.name)}${i===5&&isSvc(c)?'<span class="tag">服務件</span>':''}${isPc(c)?'<span class="tag pc">產險</span>':''}</b>
+     ${c.rel&&c.rel.length?`<div class="rl">${c.rel.map(r=>esc(r.type)+'：'+esc(r.name)).join('、')}</div>`:''}
      ${c.next?`<div class="nx">${esc(c.next)}</div>`:''}
      ${c.date?`<div class="dt">${esc(c.date)}${c.date===t?' 今天':''}</div>`:''}
      <div class="mv">
@@ -444,6 +461,7 @@ function open(id){
  editing=id;const c=id?rows.get(id):{stage:0};
  $('ft').textContent=id?'編輯客戶':'新增客戶';
  F.forEach(k=>$('f-'+k).value=c[k]||'');
+ drawRels(c.rel||[],id);
  $('f-stage').value=c.stage??0;
  $('f-kind').value=c.kind||'';kindVis();
  $('f-pc').checked=!!c.pc;
@@ -455,6 +473,27 @@ function open(id){
  renderStageLog(c);
  $('dlg').showModal();$('f-name').focus();
 }
+// ===== 家人關係 =====
+const RT=['配偶','兒子','女兒','父親','母親','兄弟','姊妹','祖父母','孫子女','其他'];
+const findClient=n=>{n=(n||'').trim();if(!n)return null;for(const [id,c] of rows)if(!c.deletedAt&&c.name===n)return id;return null};
+function relRow(r={type:'配偶',name:''}){
+ const t=RT.includes(r.type)?r.type:'其他';
+ return `<div class="rr"><select aria-label="關係">${RT.map(x=>`<option ${x===t?'selected':''}>${x}</option>`).join('')}</select><input list="clist" value="${esc(r.name)}" placeholder="姓名（可從客戶挑）" aria-label="家人姓名" autocomplete="off"><button type="button" class="go" data-go hidden>開啟</button><button type="button" data-rx aria-label="移除這個關係">×</button></div>`;
+}
+function syncGo(){for(const row of $('rels').children){const id=findClient(row.querySelector('input').value);const b=row.querySelector('[data-go]');b.hidden=!id||id===editing;b.dataset.go=id||''}}
+function drawRels(list,id){
+ $('rels').innerHTML=list.map(relRow).join('');syncGo();
+ const me=id?rows.get(id)?.name:null;
+ const back=id?[...rows.entries()].filter(([oid,o])=>oid!==id&&!o.deletedAt&&(o.rel||[]).some(r=>r.name===me)&&!list.some(r=>r.name===o.name)):[];
+ $('relback').innerHTML=back.length?'也被列在：'+back.map(([oid,o])=>`<button type="button" data-go="${esc(oid)}">${esc(o.name)} 的${esc((o.rel.find(r=>r.name===me)||{}).type)}</button>`).join(''):'';
+}
+function readRels(){return [...$('rels').children].map(row=>({type:row.querySelector('select').value,name:row.querySelector('input').value.trim()})).filter(r=>r.name)}
+$('reladd').onclick=()=>{$('rels').insertAdjacentHTML('beforeend',relRow());$('rels').lastElementChild.querySelector('input').focus()};
+$('rels').addEventListener('input',syncGo);
+$('dlg').addEventListener('click',e=>{
+ const x=e.target.closest('[data-rx]');if(x){x.closest('.rr').remove();return}
+ const g=e.target.closest('[data-go]');if(g&&g.dataset.go){const to=g.dataset.go;if($('f-name').value.trim())$('f').requestSubmit();else $('dlg').close();open(to)}
+});
 function kindVis(){$('kindrow').hidden=+$('f-stage').value!==5}
 $('f-stage').addEventListener('change',kindVis);
 $('add').onclick=()=>open(null);
@@ -479,6 +518,7 @@ $('f').addEventListener('submit',e=>{
  const id=editing||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
  const old=editing?rows.get(editing):{createdAt:Date.now(),log:[]};
  const c={...old};F.forEach(k=>c[k]=$('f-'+k).value.trim());
+ c.rel=readRels();
  const st=+$('f-stage').value;
  if(editing&&+old.stage!==st){c.log=addLog(old.log,+old.stage,st);if(st===6)c.parkedFrom=+old.stage}
  c.stage=st;c.updatedAt=Date.now();
