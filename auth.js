@@ -9,7 +9,7 @@
 // 由 Claude 帳號登入保護，這組密碼只決定入口卡片顯不顯示。
 (function () {
   const SITE_PASSWORD = "0988";
-  const OWNER_PASSWORD_SHA256 = "__OWNER_HASH__";
+  const OWNER_PASSWORD_SHA256 = "0e0b0d1ee85722d11d3fec998f6197f92b114058515ce34802bef8972c7d27c7";
   const STORAGE_KEY = "mapleSiteUnlocked";
   const ROLE_KEY = "mapleSiteRole"; // "guest" 或 "owner"
 
