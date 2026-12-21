@@ -76,6 +76,9 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 .kf{display:flex;gap:4px;flex-wrap:wrap}
 .kf button{min-height:32px;padding:0 10px;font-size:13px;background:transparent;color:#fff;border-color:#f5e6cc88}
 .kf button[aria-pressed=true]{background:#fff;color:var(--s5);border-color:#fff;font-weight:700}
+.col:not(.dark) .kf button{color:var(--ink);border-color:var(--line)}
+.col:not(.dark) .kf button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tag.pc{background:#dbe8f5;color:#1f4b7a}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:#f5e6cc;color:#6b450f;margin-left:6px;vertical-align:2px}
 .fs small i{font-style:normal;opacity:.85}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004;max-width:calc(100vw - 24px)}
@@ -85,6 +88,31 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 #trashlist li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 #trashlist li span{flex:1}#trashlist small{display:block;color:var(--mut);font-size:13px}
 #trashlist button{min-height:38px;padding:0 12px;font-size:14px}.bad{color:var(--bad)}
+.tabs{max-width:1400px;margin:10px auto 0;padding:0 20px;display:flex;gap:6px}
+.tabs a{padding:10px 18px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+.tabs a[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.jh .tools{align-items:center}.jh .tools button{min-width:44px;padding:0 12px}
+.jh input[type=date]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px;font-size:16px;width:auto}
+#week{max-width:1400px;margin:14px auto 0;padding:0 20px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#week button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;height:96px;padding:8px 10px;background:var(--s0);text-align:left;position:relative;overflow:hidden}
+#week button i{position:absolute;left:0;right:0;bottom:0;background:var(--s3);z-index:0}
+#week button span,#week button strong{position:relative;z-index:1}
+#week button span{font-size:13px;color:var(--mut)}#week button strong{font:900 22px/1.1 "Noto Serif TC",serif}
+#week button[aria-current=date]{border:2px solid var(--acc)}
+.jwrap{max-width:1400px;margin:auto;padding:16px 20px 40px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+.jcard{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.jcard h2,.jdt{margin:0;font-size:22px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}.chk input{min-height:auto;width:20px;height:20px}
+#jlist{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+#jlist li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:12px 14px}
+#jlist .jm{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#jlist .jm b{font-size:17px}#jlist .jm small{color:var(--mut);font-size:13px}
+#jlist .jt{font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--s1)}
+#jlist p{margin:6px 0 0;white-space:pre-wrap}
+#jlist .jn{font-size:14px;color:var(--acc2);font-weight:700}
+#jlist .ja{display:flex;gap:6px;margin-top:8px}#jlist .ja button{min-height:34px;font-size:13px;padding:0 10px}
+.cj{font-size:13px;color:var(--mut);margin:0;padding-left:18px}
+@media(max-width:800px){.jwrap{grid-template-columns:1fr}#week button{height:72px;padding:6px}#week button strong{font-size:18px}}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
 </style>
@@ -100,6 +128,8 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 </div>
 <div id="app" hidden>
 <nav class="top"><a href="index.html">← 首頁</a><span id="who"></span><button id="exp">匯出備份</button><label class="imp" title="可匯入加密備份 .json，或客戶名單 .csv">匯入<input type="file" id="imp" accept=".json,application/json,.csv,text/csv" hidden></label><button id="trashbtn">回收筒</button><button id="logout">鎖上</button></nav>
+<div class="tabs" role="tablist"><a href="#board" id="tab-board" role="tab">水線看板</a><a href="#journal" id="tab-journal" role="tab">工作日誌</a></div>
+<div id="v-board">
 <header>
   <div>
     <h1>從認識到成交，<b>一條線</b></h1>
@@ -113,6 +143,44 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 <section id="flow" aria-label="各站人數"></section>
 <div id="alert" role="status"></div>
 <main id="board"></main>
+</div>
+<div id="v-journal" hidden>
+<header class="jh">
+  <div>
+    <h1>工作日誌</h1>
+    <p>今天推了誰、推到哪，寫下來才不會漏</p>
+  </div>
+  <div class="tools">
+    <button id="jprev" aria-label="前一天">‹</button>
+    <input id="jday" type="date" aria-label="日期">
+    <button id="jnext" aria-label="後一天">›</button>
+    <button id="jtoday">今天</button>
+  </div>
+</header>
+<section id="week" aria-label="最近七天"></section>
+<div class="jwrap">
+  <form id="jf" class="jcard">
+    <h2 id="jft">新增一筆</h2>
+    <div class="row">
+      <label>時間<input id="j-time" type="time"></label>
+      <label>類型<select id="j-type"><option>拜訪</option><option>電話</option><option>LINE</option><option>會議</option><option>行政</option><option>其他</option></select></label>
+    </div>
+    <label>客戶（可不選）<input id="j-client" list="clist" placeholder="輸入姓名挑選" autocomplete="off"></label>
+    <datalist id="clist"></datalist>
+    <label>內容<textarea id="j-content" rows="3" placeholder="談了什麼、對方的反應"></textarea></label>
+    <div class="row">
+      <label>下一步<input id="j-next" placeholder="例：下週送建議書" autocomplete="off"></label>
+      <label>下一步日期<input id="j-ndate" type="date"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="j-sync" checked> 同步更新這位客戶在看板上的下一步</label>
+    <div class="acts"><button type="button" id="jcancel" hidden>取消編輯</button><button class="pri" id="jsave">記下來</button></div>
+  </form>
+  <section>
+    <h2 id="jdtitle" class="jdt"></h2>
+    <ol id="jlist"></ol>
+  </section>
+</div>
+</div>
 <div id="status">連線中…</div>
 </div>
 
@@ -138,6 +206,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>目前階段<select id="f-stage"></select></label>
       <label>預估金額<input id="f-amt" inputmode="numeric" placeholder="例：300萬" autocomplete="off"></label>
     </div>
+    <label class="chk"><input type="checkbox" id="f-pc"> 產險客戶</label>
     <label id="kindrow">成交類型<select id="f-kind"><option value="">自己成交</option><option value="service">服務件</option></select></label>
     <div class="row">
       <label>下一步行動<input id="f-next" placeholder="例：約初訪、確認議題" autocomplete="off"></label>
@@ -146,6 +215,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
     <label>地址<input id="f-addr" autocomplete="off"></label>
     <label>備註<textarea id="f-note" rows="3"></textarea></label>
     <ul id="log"></ul>
+    <ol class="cj" id="cjlist"></ol>
     <div class="acts">
       <button type="button" id="del">刪除</button>
       <button type="button" id="cancel">取消</button>
@@ -163,8 +233,9 @@ const S=[
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-let rows=new Map(),db=null,editing=null,q='',kf='all';
+let jrows=new Map(),rows=new Map(),db=null,editing=null,q='',kf='all',kf0='all';
 const isSvc=c=>c.kind==='service';
+const isPc=c=>!!c.pc;
 
 // storage: 存在這台裝置的瀏覽器裡，用本人密碼加密（AES-GCM）。客戶資料不會上傳到任何地方，也不在 GitHub 上。
 const OWNER_HASH="0e0b0d1ee85722d11d3fec998f6197f92b114058515ce34802bef8972c7d27c7";
@@ -187,10 +258,13 @@ async function open_(vault,key){
  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(vault.iv)},key,unb64(vault.ct));
  return JSON.parse(dec.decode(pt));
 }
+// 資料格式：v2 = {__v:2, clients, journal}；舊版只有客戶物件，讀取時自動轉換
+const pack=()=>({__v:2,clients:Object.fromEntries(rows),journal:Object.fromEntries(jrows)});
+const unpack=d=>d&&d.__v===2?{clients:d.clients||{},journal:d.journal||{}}:{clients:d||{},journal:{}};
 let saving=Promise.resolve();
 function persist(){
  saving=saving.then(async()=>{
-  try{localStorage.setItem(KEY,JSON.stringify(await seal(Object.fromEntries(rows))));$('status').textContent='已儲存在這台裝置（已加密）。記得定期匯出備份。'}
+  try{localStorage.setItem(KEY,JSON.stringify(await seal(pack())));$('status').textContent='已儲存在這台裝置（已加密）。記得定期匯出備份。'}
   catch(e){$('status').textContent='儲存失敗：'+e.message}
  });
 }
@@ -200,11 +274,11 @@ const TRASH_DAYS=30;
 function del(id){const c=rows.get(id);if(!c)return;put(id,{...c,deletedAt:Date.now(),updatedAt:Date.now()});toast(c.name,id)}
 function restore(id){const c={...rows.get(id)};if(!c)return;delete c.deletedAt;c.updatedAt=Date.now();put(id,c)}
 function purge(id){rows.delete(id);render();persist()}
-function purgeOld(){const lim=Date.now()-TRASH_DAYS*864e5;let n=0;for(const [id,c] of rows)if(c.deletedAt&&c.deletedAt<lim){rows.delete(id);n++}if(n)persist()}
+function purgeOld(){const lim=Date.now()-TRASH_DAYS*864e5;let n=0;for(const m of [rows,jrows])for(const [id,c] of m)if(c.deletedAt&&c.deletedAt<lim){m.delete(id);n++}if(n)persist()}
 let toastT=null;
-function toast(name,id){
- const t=$('toast');$('toastmsg').textContent='已刪除 '+(name||'')+'，可在回收筒找回';
- $('undo').onclick=()=>{restore(id);t.hidden=true};
+function toast(name,id,msg,undoFn){
+ const t=$('toast');$('toastmsg').textContent=msg||('已刪除 '+(name||'')+'，可在回收筒找回');
+ $('undo').onclick=()=>{(undoFn||(()=>restore(id)))();t.hidden=true};
  t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,10000);
 }
 function renderTrash(){
@@ -216,6 +290,7 @@ function renderTrash(){
 $('f-stage').innerHTML=S.map((s,i)=>`<option value="${i}">${i<6?String(i+1).padStart(2,'0')+' ':''}${s.n}</option>`).join('');
 
 function render(){
+ renderJournal();
  renderTrash();
  const list=[...rows.entries()].filter(([,v])=>!v.deletedAt).map(([id,v])=>({id,...v}));
  const ql=q.trim().toLowerCase();
@@ -223,7 +298,8 @@ function render(){
  const t=today();
  const cnt=S.map((_,i)=>list.filter(c=>+c.stage===i).length);
  const svc=list.filter(c=>+c.stage===5&&isSvc(c)).length;
- $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}${i===5&&svc?`<i>（服務件 ${svc}）</i>`:''}</small><strong>${cnt[i]}</strong></div>`).join('');
+ const pcn=list.filter(c=>+c.stage===0&&isPc(c)).length;
+ $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}${i===5&&svc?`<i>（服務件 ${svc}）</i>`:''}${i===0&&pcn?`<i>（產險 ${pcn}）</i>`:''}</small><strong>${cnt[i]}</strong></div>`).join('');
  const empty=S.slice(0,5).filter((_,i)=>!cnt[i]).map(s=>s.n);
  const late=list.filter(c=>+c.stage<5&&c.date&&c.date<t).length;
  const msgs=[];
@@ -232,12 +308,13 @@ function render(){
  $('alert').textContent=msgs.join('　·　');
  $('board').innerHTML=S.map((s,i)=>{
   const all=vis.filter(c=>+c.stage===i);
-  const cs=(i===5&&kf!=='all'?all.filter(c=>kf==='service'?isSvc(c):!isSvc(c)):all).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1);
+  const cs=(i===5&&kf!=='all'?all.filter(c=>kf==='service'?isSvc(c):!isSvc(c)):i===0&&kf0!=='all'?all.filter(c=>kf0==='pc'?isPc(c):!isPc(c)):all).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1);
   return `<section class="col ${i===5?'dark':''} ${i===6?'park':''}" style="--sc:var(--s${i});${i===5?'background:var(--s5)':''}" data-i="${i}">
    <div class="ch"><h2>${s.n}</h2><span>${cs.length}</span></div><div class="hint">${s.h}</div>
    ${i===5?`<div class="kf" role="group" aria-label="成交類型">${[['all','全部',all.length],['own','自己成交',all.filter(c=>!isSvc(c)).length],['service','服務件',all.filter(isSvc).length]].map(([k,n,m])=>`<button data-kf="${k}" aria-pressed="${kf===k}">${n} ${m}</button>`).join('')}</div>`:''}
+   ${i===0?`<div class="kf" role="group" aria-label="客戶類型">${[['all','全部',all.length],['life','一般',all.filter(c=>!isPc(c)).length],['pc','產險客戶',all.filter(isPc).length]].map(([k,n,m])=>`<button data-kf0="${k}" aria-pressed="${kf0===k}">${n} ${m}</button>`).join('')}</div>`:''}
    ${cs.map(c=>`<article class="cl" draggable="true" tabindex="0" data-id="${esc(c.id)}">
-     <b>${esc(c.name)}${i===5&&isSvc(c)?'<span class="tag">服務件</span>':''}</b>
+     <b>${esc(c.name)}${i===5&&isSvc(c)?'<span class="tag">服務件</span>':''}${isPc(c)?'<span class="tag pc">產險</span>':''}</b>
      ${c.next?`<div class="nx">${esc(c.next)}</div>`:''}
      ${c.date?`<div class="dt ${i<5&&c.date<t?'late':''}">${esc(c.date)}${i<5&&c.date<t?' 已逾期':c.date===t?' 今天':''}</div>`:''}
      <div class="mv">
@@ -260,6 +337,7 @@ function move(id,to){
 
 $('board').addEventListener('click',e=>{
  const k=e.target.closest('button[data-kf]');if(k){kf=k.dataset.kf;render();return}
+ const k0=e.target.closest('button[data-kf0]');if(k0){kf0=k0.dataset.kf0;render();return}
  const card=e.target.closest('.cl');if(!card)return;const id=card.dataset.id;const c=rows.get(id);
  const b=e.target.closest('button[data-mv]');
  if(b){const m=b.dataset.mv;
@@ -280,7 +358,9 @@ function open(id){
  F.forEach(k=>$('f-'+k).value=c[k]||'');
  $('f-stage').value=c.stage??0;
  $('f-kind').value=c.kind||'';kindVis();
+ $('f-pc').checked=!!c.pc;
  $('del').hidden=!id;
+ $('cjlist').innerHTML=id?[...jrows.values()].filter(j=>!j.deletedAt&&j.clientId===id).sort((a,b)=>(b.date+b.time)<(a.date+a.time)?-1:1).slice(0,10).map(j=>`<li>${esc(j.date)} ${esc(j.type)}：${esc(j.content||j.next||'')}</li>`).join(''):'';
  $('log').innerHTML=(c.log||[]).slice().reverse().map(l=>`<li>${new Date(l.t).toLocaleDateString('zh-TW')}　${esc(S[l.from]?.n)} → ${esc(S[l.to]?.n)}</li>`).join('');
  $('dlg').showModal();$('f-name').focus();
 }
@@ -312,9 +392,62 @@ $('f').addEventListener('submit',e=>{
  if(editing&&+old.stage!==st){c.log=[...(old.log||[]),{t:Date.now(),from:+old.stage,to:st}].slice(-50);if(st===6)c.parkedFrom=+old.stage}
  c.stage=st;c.updatedAt=Date.now();
  if(st===5)c.kind=$('f-kind').value;
+ c.pc=$('f-pc').checked;
  put(id,c);$('dlg').close();
 });
 $('q').addEventListener('input',e=>{q=e.target.value;render()});
+
+// ===== 工作日誌 =====
+let jday=today(),jedit=null;
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const WD='日一二三四五六';
+const liveClients=()=>[...rows.entries()].filter(([,c])=>!c.deletedAt);
+function clientByName(n){n=(n||'').trim();if(!n)return null;const m=liveClients().filter(([,c])=>c.name===n);return m.length?m[0]:null}
+function renderJournal(){
+ if(!$('jlist'))return;
+ const js=[...jrows.entries()].filter(([,j])=>!j.deletedAt);
+ $('jday').value=jday;
+ const d=new Date(jday+'T12:00:00');
+ $('jdtitle').textContent=`${d.getMonth()+1} 月 ${d.getDate()} 日（${WD[d.getDay()]}）`+(jday===today()?'・今天':'');
+ const days=[...Array(7)].map((_,i)=>addDays(jday,i-6));
+ const cnt=days.map(x=>js.filter(([,j])=>j.date===x).length);const mx=Math.max(1,...cnt);
+ $('week').innerHTML=days.map((x,i)=>{const dd=new Date(x+'T12:00:00');return `<button data-day="${x}" ${x===jday?'aria-current="date"':''}><i style="height:${cnt[i]/mx*70}%"></i><span>${dd.getMonth()+1}/${dd.getDate()}（${WD[dd.getDay()]}）</span><strong>${cnt[i]}</strong></button>`}).join('');
+ const ql=q.trim().toLowerCase();
+ const list=js.filter(([,j])=>j.date===jday).sort((a,b)=>(a[1].time||'99')<(b[1].time||'99')?-1:1);
+ $('jlist').innerHTML=list.map(([id,j])=>`<li data-jid="${esc(id)}">
+  <div class="jm">${j.time?`<small>${esc(j.time)}</small>`:''}<span class="jt">${esc(j.type)}</span><b>${esc(j.clientName||'（未指定客戶）')}</b></div>
+  ${j.content?`<p>${esc(j.content)}</p>`:''}
+  ${j.next?`<div class="jn">下一步：${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</div>`:''}
+  <div class="ja"><button data-je="edit">編輯</button><button data-je="del" class="bad">刪除</button></div></li>`).join('')||'<li class="none" style="border:0;background:none">這天還沒有紀錄。左邊寫下第一筆吧。</li>';
+ $('clist').innerHTML=liveClients().map(([,c])=>`<option value="${esc(c.name)}">`).join('');
+}
+function jreset(){jedit=null;$('jf').reset();$('j-sync').checked=true;$('jft').textContent='新增一筆';$('jsave').textContent='記下來';$('jcancel').hidden=true;
+ const n=new Date();$('j-time').value=jday===today()?String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'):''}
+$('jf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const v={time:$('j-time').value,type:$('j-type').value,clientName:$('j-client').value.trim(),content:$('j-content').value.trim(),next:$('j-next').value.trim(),ndate:$('j-ndate').value};
+ if(!v.clientName&&!v.content&&!v.next)return;
+ const hit=clientByName(v.clientName);v.clientId=hit?hit[0]:null;
+ const id=jedit||('j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+ const old=jedit?jrows.get(jedit):{createdAt:Date.now(),date:jday};
+ jrows.set(id,{...old,...v,updatedAt:Date.now()});
+ if(hit&&$('j-sync').checked&&(v.next||v.ndate)){const c={...hit[1]};if(v.next)c.next=v.next;if(v.ndate)c.date=v.ndate;c.updatedAt=Date.now();rows.set(hit[0],c)}
+ jreset();render();persist();
+});
+$('jcancel').onclick=jreset;
+$('jlist').addEventListener('click',e=>{
+ const b=e.target.closest('[data-je]');if(!b)return;const id=b.closest('[data-jid]').dataset.jid;const j=jrows.get(id);if(!j)return;
+ if(b.dataset.je==='edit'){jedit=id;$('j-time').value=j.time||'';$('j-type').value=j.type||'其他';$('j-client').value=j.clientName||'';$('j-content').value=j.content||'';$('j-next').value=j.next||'';$('j-ndate').value=j.ndate||'';$('j-sync').checked=false;
+  $('jft').textContent='編輯紀錄';$('jsave').textContent='儲存';$('jcancel').hidden=false;$('j-content').focus();return}
+ jrows.set(id,{...j,deletedAt:Date.now(),updatedAt:Date.now()});render();persist();
+ toast('',id,'已刪除一筆日誌',()=>{const x={...jrows.get(id)};delete x.deletedAt;x.updatedAt=Date.now();jrows.set(id,x);render();persist()});
+});
+const setDay=d=>{if(!d)return;jday=d;if(!jedit)jreset();renderJournal()};
+$('jprev').onclick=()=>setDay(addDays(jday,-1));$('jnext').onclick=()=>setDay(addDays(jday,1));$('jtoday').onclick=()=>setDay(today());
+$('jday').addEventListener('change',e=>setDay(e.target.value));
+$('week').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b)setDay(b.dataset.day)});
+function route(){const j=location.hash==='#journal';$('v-board').hidden=j;$('v-journal').hidden=!j;$('tab-board').setAttribute('aria-selected',!j);$('tab-journal').setAttribute('aria-selected',j)}
+addEventListener('hashchange',route);route();jreset();
 
 // boot: 輸入本人密碼才解密
 $('lf').addEventListener('submit',async e=>{
@@ -324,7 +457,7 @@ $('lf').addEventListener('submit',async e=>{
  let vault=null;try{vault=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}
  salt=vault?unb64(vault.salt):crypto.getRandomValues(new Uint8Array(16));
  cryptoKey=await deriveKey(pw,salt);
- try{rows=new Map(Object.entries(vault?await open_(vault,cryptoKey):{}))}
+ try{const d=unpack(vault?await open_(vault,cryptoKey):null);rows=new Map(Object.entries(d.clients));jrows=new Map(Object.entries(d.journal))}
  catch{$('gmsg').textContent='資料解不開，可能是密碼換過了。';return}
  $('pw').value='';
  $('gate').hidden=true;$('app').hidden=false;purgeOld();render();
@@ -332,10 +465,10 @@ $('lf').addEventListener('submit',async e=>{
  importPw=pw;
 });
 let importPw=null;
-$('logout').onclick=()=>{cryptoKey=null;importPw=null;rows=new Map();render();$('app').hidden=true;$('gate').hidden=false;$('gmsg').textContent='已鎖上。請輸入本人密碼';$('pw').focus()};
+$('logout').onclick=()=>{cryptoKey=null;importPw=null;rows=new Map();jrows=new Map();render();$('app').hidden=true;$('gate').hidden=false;$('gmsg').textContent='已鎖上。請輸入本人密碼';$('pw').focus()};
 $('exp').onclick=async()=>{
  await saving;
- const data=JSON.stringify(await seal(Object.fromEntries(rows)));
+ const data=JSON.stringify(await seal(pack()));
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  a.download='銷售水線CRM備份-'+today()+'.json';
@@ -385,15 +518,19 @@ $('imp').addEventListener('change',async e=>{
  try{
   const vault=JSON.parse(await f.text());
   const key=await deriveKey(importPw,unb64(vault.salt));
-  const data=await open_(vault,key);
-  let added=0,updated=0;
-  for(const [id,v] of Object.entries(data)){
+  const data=unpack(await open_(vault,key));
+  let added=0,updated=0,jn=0;
+  for(const [id,v] of Object.entries(data.clients)){
    const cur=rows.get(id);
    if(!cur){rows.set(id,v);added++}
    else if((v.updatedAt||0)>(cur.updatedAt||0)){rows.set(id,v);updated++}
   }
+  for(const [id,v] of Object.entries(data.journal)){
+   const cur=jrows.get(id);
+   if(!cur||(v.updatedAt||0)>(cur.updatedAt||0)){jrows.set(id,v);jn++}
+  }
   render();persist();
-  $('status').textContent=`匯入完成：新增 ${added} 位、更新 ${updated} 位客戶。`;
+  $('status').textContent=`匯入完成：新增 ${added} 位、更新 ${updated} 位客戶，日誌 ${jn} 筆。`;
  }catch(err){$('status').textContent='匯入失敗：檔案不對，或備份時用的是別的密碼。'}
 });
 $('pw').focus();
