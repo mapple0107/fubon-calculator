@@ -135,6 +135,13 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 #cjlist{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px;max-height:45vh;overflow:auto;font-size:14px;color:var(--ink)}
 #cjlist li{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;background:var(--bg)}
 #cjlist small{color:var(--mut)}#cjlist p{margin:4px 0 0;white-space:pre-wrap}
+.talk{background:light-dark(#fff6e3,#2e2414);border:1px solid light-dark(#ecd3a3,#5a4524);border-left:5px solid var(--acc);border-radius:10px;padding:8px 12px;margin:8px 0}
+.talk .lbl{display:block;font-size:12px;font-weight:700;color:var(--acc2);margin-bottom:2px}
+.talk p,#jvbody .talk p,#jlist .talk p,#cjlist .talk p{margin:0;white-space:pre-wrap;color:var(--ink);font-size:16px;line-height:1.6}
+#jvbody .talk p{font-size:18px}
+.nextbox{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:light-dark(#e9f1fb,#16222f);border:1px solid light-dark(#c3d6ee,#2c4560);border-radius:10px;padding:8px 12px;margin:8px 0;color:light-dark(#1f4b7a,#a9c8ec);font-weight:700}
+.nextbox b{font-size:12px;background:light-dark(#1f4b7a,#a9c8ec);color:light-dark(#fff,#16222f);border-radius:99px;padding:1px 8px}
+.nextbox .nd{font-size:14px;font-weight:500;opacity:.85}
 @media(max-width:800px){.jwrap{grid-template-columns:1fr}#week button{height:72px;padding:6px}#week button strong{font-size:18px}}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
@@ -443,7 +450,7 @@ function open(id){
  $('del').hidden=!id;
  const talks=id?[...jrows.entries()].filter(([,j])=>!j.deletedAt&&(j.clientId===id||(!j.clientId&&j.clientName&&j.clientName===c.name))).sort(([,a],[,b])=>((b.date||'')+(b.time||''))<((a.date||'')+(a.time||''))?-1:1):[];
  $('cjwrap').hidden=!talks.length;
- $('cjlist').innerHTML=talks.map(([jid,j])=>`<li data-jv="${esc(jid)}" tabindex="0"><small>${esc(j.date)}${j.time?' '+esc(j.time):''}・${esc(j.type)}</small>${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${thumbsHTML(j.photos)}<span class="more">點開看完整內容 ›</span></li>`).join('');
+ $('cjlist').innerHTML=talks.map(([jid,j])=>`<li data-jv="${esc(jid)}" tabindex="0"><small>${esc(j.date)}${j.time?' '+esc(j.time):''}・${esc(j.type)}</small>${j.content?`<div class="talk"><span class="lbl">談話內容</span><p>${esc(j.content)}</p></div>`:''}${j.next?`<div class="nextbox"><b>下一步</b>${esc(j.next)}${j.ndate?`<span class="nd">${esc(j.ndate)}</span>`:''}</div>`:''}${thumbsHTML(j.photos)}<span class="more">點開看完整內容 ›</span></li>`).join('');
  hydrate($('cjlist'));
  renderStageLog(c);
  $('dlg').showModal();$('f-name').focus();
@@ -500,8 +507,8 @@ function renderJournal(){
  const list=js.filter(([,j])=>j.date===jday).sort((a,b)=>(a[1].time||'99')<(b[1].time||'99')?-1:1);
  $('jlist').innerHTML=list.map(([id,j])=>`<li data-jid="${esc(id)}">
   <div class="jm">${j.time?`<small>${esc(j.time)}</small>`:''}<span class="jt">${esc(j.type)}</span><b>${esc(j.clientName||'（未指定客戶）')}</b></div>
-  ${j.content?`<p>${esc(j.content)}</p>`:''}
-  ${j.next?`<div class="jn">下一步：${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</div>`:''}
+  ${j.content?`<div class="talk"><span class="lbl">談話內容</span><p>${esc(j.content)}</p></div>`:''}
+  ${j.next?`<div class="nextbox"><b>下一步</b>${esc(j.next)}${j.ndate?`<span class="nd">${esc(j.ndate)}</span>`:''}</div>`:''}
   ${thumbsHTML(j.photos)}
   <div class="ja"><button data-je="edit">編輯</button><button data-je="del" class="bad">刪除</button></div></li>`).join('')||'<li class="none" style="border:0;background:none">這天還沒有紀錄。左邊寫下第一筆吧。</li>';
  hydrate($('jlist'));
@@ -550,7 +557,7 @@ function openTalk(id){
  const j=jrows.get(id);if(!j)return;jvId=id;
  $('jvmeta').textContent=`${j.date||''}${j.time?' '+j.time:''}・${j.type||''}`;
  $('jvname').textContent=j.clientName||'（未指定客戶）';
- $('jvbody').innerHTML=`${j.content?`<p>${esc(j.content)}</p>`:''}${j.next?`<p><b>下一步：</b>${esc(j.next)}${j.ndate?'・'+esc(j.ndate):''}</p>`:''}${j.photos&&j.photos.length?`<div class="full">${j.photos.map(p=>`<img data-pid="${esc(p)}" alt="照片">`).join('')}</div>`:''}`||'<p>（沒有內容）</p>';
+ $('jvbody').innerHTML=`${j.content?`<div class="talk"><span class="lbl">談話內容</span><p>${esc(j.content)}</p></div>`:''}${j.next?`<div class="nextbox"><b>下一步</b>${esc(j.next)}${j.ndate?`<span class="nd">${esc(j.ndate)}</span>`:''}</div>`:''}${j.photos&&j.photos.length?`<div class="full">${j.photos.map(p=>`<img data-pid="${esc(p)}" alt="照片">`).join('')}</div>`:''}`||'<p>（沒有內容）</p>';
  hydrate($('jvbody'));$('jv').showModal();
 }
 $('cjlist').addEventListener('click',e=>{if(e.target.closest('.thumbs img'))return;const li=e.target.closest('[data-jv]');if(li)openTalk(li.dataset.jv)});
