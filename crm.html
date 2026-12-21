@@ -48,7 +48,6 @@ header p{margin:6px 0 0;color:var(--mut)}
 .cl b{display:block;font-size:17px}
 .cl .nx{font-size:14px;color:var(--mut);margin-top:2px}
 .cl .dt{font-size:13px;font-weight:700;color:var(--acc2)}
-.cl .dt.late{color:var(--bad)}
 .cl .mv{display:flex;gap:6px;margin-top:8px}
 .cl .mv button{min-height:36px;padding:0 8px;font-size:13px;flex:1;white-space:nowrap}
 .cl.drag{opacity:.4}
@@ -303,10 +302,8 @@ function render(){
  const pcn=list.filter(c=>+c.stage===0&&isPc(c)).length;
  $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}${i===5&&svc?`<i>（服務件 ${svc}）</i>`:''}${i===0&&pcn?`<i>（產險 ${pcn}）</i>`:''}</small><strong>${cnt[i]}</strong></div>`).join('');
  const empty=S.slice(0,5).filter((_,i)=>!cnt[i]).map(s=>s.n);
- const late=list.filter(c=>+c.stage<5&&c.date&&c.date<t).length;
  const msgs=[];
  if(list.length&&empty.length)msgs.push(`水線斷了：${empty.join('、')} 沒有人`+(cnt[6]?`，可以從放置中翻 ${cnt[6]} 位出來`:''));
- if(late)msgs.push(`${late} 位客戶的下一步已逾期`);
  $('alert').textContent=msgs.join('　·　');
  $('board').innerHTML=S.map((s,i)=>{
   const all=vis.filter(c=>+c.stage===i);
@@ -318,7 +315,7 @@ function render(){
    ${cs.map(c=>`<article class="cl" draggable="true" tabindex="0" data-id="${esc(c.id)}">
      <b>${esc(c.name)}${i===5&&isSvc(c)?'<span class="tag">服務件</span>':''}${isPc(c)?'<span class="tag pc">產險</span>':''}</b>
      ${c.next?`<div class="nx">${esc(c.next)}</div>`:''}
-     ${c.date?`<div class="dt ${i<5&&c.date<t?'late':''}">${esc(c.date)}${i<5&&c.date<t?' 已逾期':c.date===t?' 今天':''}</div>`:''}
+     ${c.date?`<div class="dt">${esc(c.date)}${c.date===t?' 今天':''}</div>`:''}
      <div class="mv">
       ${i>0&&i<6?`<button data-mv="-1" aria-label="退回上一站">← 退</button>`:''}
       ${i<5?`<button data-mv="1" aria-label="推進下一站">推進 →</button>`:''}
