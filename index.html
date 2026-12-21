@@ -101,7 +101,7 @@
         <div class="hub-btn violet">開啟建議書系統 ›</div>
       </a>
 
-      <!-- 銷售水線 CRM：只在買樂自己的裝置上顯示（網址加 #owner 開一次就會記住）。
+      <!-- 銷售水線 CRM：只有用本人密碼解鎖才顯示（見 auth.js）。
            真正的保護在 claude.ai 登入：CRM 只有買樂的帳號打得開，客戶資料不在這個公開網站裡。 -->
       <a class="hub-card owner-only" id="crm-card" href="https://claude.ai/artifact/PQ8YJfHVXstZewHkLwkFps" target="_blank" rel="noopener" hidden>
         <div class="hub-icon amber">📈</div>
@@ -115,19 +115,11 @@
 
 </div>
 <script>
-  (function () {
-    var KEY = 'mapleOwnerDevice';
-    function check() {
-      try {
-        if (location.hash === '#owner') { localStorage.setItem(KEY, '1'); history.replaceState(null, '', location.pathname); }
-        if (location.hash === '#not-owner') { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname); }
-        document.getElementById('crm-card').hidden = localStorage.getItem(KEY) !== '1';
-      } catch (e) {}
-    }
-    check();
-    // 在已開著的首頁網址後面補上 #owner 時，瀏覽器不會重新載入，只會觸發 hashchange
-    window.addEventListener('hashchange', check);
-  })();
+  // 只有用「本人密碼」解鎖時才顯示 CRM 入口（auth.js 解鎖後會發出 maple-role 事件）
+  window.addEventListener('maple-role', function (e) {
+    document.getElementById('crm-card').hidden = e.detail !== 'owner';
+  });
+  try { localStorage.removeItem('mapleOwnerDevice'); } catch (e) {}
 </script>
 </body>
 </html>
