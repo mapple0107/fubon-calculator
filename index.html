@@ -46,14 +46,15 @@
   .hub-icon.amber { background: #f6ecdc; color: #93621a; }
   .hub-btn.amber { background: #93621a; }
   .hub-btn.amber:hover { background: #7a5115; }
-  .hub-card.owner-only { grid-column: 1 / -1; }
+  .main:has(#crm-card:not([hidden])) { max-width: 1160px; }
+  .hub-grid:has(#crm-card:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hub-card[hidden] { display: none; }
 
   @media (max-width: 640px) {
     header { padding: 16px 20px; }
     .main { padding: 48px 20px 20px; }
     .main h1 { font-size: 24px; }
-    .hub-grid { grid-template-columns: 1fr; }
+    .hub-grid, .hub-grid:has(#crm-card:not([hidden])) { grid-template-columns: 1fr; }
   }
 </style>
 </head>
