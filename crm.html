@@ -78,6 +78,13 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 .kf button[aria-pressed=true]{background:#fff;color:var(--s5);border-color:#fff;font-weight:700}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:#f5e6cc;color:#6b450f;margin-left:6px;vertical-align:2px}
 .fs small i{font-style:normal;opacity:.85}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0004;max-width:calc(100vw - 24px)}
+#toast button{min-height:40px;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.tw{padding:22px}.tw h2{margin:0}.hint2{color:var(--mut);font-size:14px;margin:4px 0 12px}
+#trashlist{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px;max-height:60vh;overflow:auto}
+#trashlist li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+#trashlist li span{flex:1}#trashlist small{display:block;color:var(--mut);font-size:13px}
+#trashlist button{min-height:38px;padding:0 12px;font-size:14px}.bad{color:var(--bad)}
 @media(max-width:800px){#flow{grid-template-columns:repeat(4,minmax(0,1fr))}.tools input{width:100%}.tools{width:100%}}
 @media(prefers-reduced-motion:no-preference){.cl{transition:transform .15s}.cl:hover{transform:translateY(-2px)}}
 </style>
@@ -92,7 +99,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
   </div>
 </div>
 <div id="app" hidden>
-<nav class="top"><a href="index.html">← 首頁</a><span id="who"></span><button id="exp">匯出備份</button><label class="imp" title="可匯入加密備份 .json，或客戶名單 .csv">匯入<input type="file" id="imp" accept=".json,application/json,.csv,text/csv" hidden></label><button id="logout">鎖上</button></nav>
+<nav class="top"><a href="index.html">← 首頁</a><span id="who"></span><button id="exp">匯出備份</button><label class="imp" title="可匯入加密備份 .json，或客戶名單 .csv">匯入<input type="file" id="imp" accept=".json,application/json,.csv,text/csv" hidden></label><button id="trashbtn">回收筒</button><button id="logout">鎖上</button></nav>
 <header>
   <div>
     <h1>從認識到成交，<b>一條線</b></h1>
@@ -109,6 +116,15 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
 <div id="status">連線中…</div>
 </div>
 
+<div id="toast" role="status" hidden><span id="toastmsg"></span><button id="undo">復原</button></div>
+<dialog id="trash">
+  <div class="tw">
+    <h2>回收筒</h2>
+    <p class="hint2">刪除的客戶會在這裡保留 30 天，之後自動清除。</p>
+    <ul id="trashlist"></ul>
+    <div class="acts"><button type="button" id="trashclose">關閉</button></div>
+  </div>
+</dialog>
 <dialog id="dlg">
   <form id="f" method="dialog">
     <h2 id="ft">新增客戶</h2>
@@ -179,12 +195,29 @@ function persist(){
  });
 }
 function put(id,v){rows.set(id,v);render();persist()}
-function del(id){rows.delete(id);render();persist()}
+// 刪除只是移到回收筒（標記 deletedAt），30 天後才真的清掉
+const TRASH_DAYS=30;
+function del(id){const c=rows.get(id);if(!c)return;put(id,{...c,deletedAt:Date.now(),updatedAt:Date.now()});toast(c.name,id)}
+function restore(id){const c={...rows.get(id)};if(!c)return;delete c.deletedAt;c.updatedAt=Date.now();put(id,c)}
+function purge(id){rows.delete(id);render();persist()}
+function purgeOld(){const lim=Date.now()-TRASH_DAYS*864e5;let n=0;for(const [id,c] of rows)if(c.deletedAt&&c.deletedAt<lim){rows.delete(id);n++}if(n)persist()}
+let toastT=null;
+function toast(name,id){
+ const t=$('toast');$('toastmsg').textContent='已刪除 '+(name||'')+'，可在回收筒找回';
+ $('undo').onclick=()=>{restore(id);t.hidden=true};
+ t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,10000);
+}
+function renderTrash(){
+ const ds=[...rows.entries()].filter(([,c])=>c.deletedAt).sort((a,b)=>b[1].deletedAt-a[1].deletedAt);
+ $('trashbtn').textContent='回收筒'+(ds.length?' '+ds.length:'');
+ $('trashlist').innerHTML=ds.map(([id,c])=>`<li><span><b>${esc(c.name)}</b><small>${esc(S[+c.stage]?.n||'')}・${new Date(c.deletedAt).toLocaleDateString('zh-TW')} 刪除</small></span><button type="button" data-rs="${esc(id)}">還原</button><button type="button" class="bad" data-pg="${esc(id)}">永久刪除</button></li>`).join('')||'<li class="none">回收筒是空的</li>';
+}
 
 $('f-stage').innerHTML=S.map((s,i)=>`<option value="${i}">${i<6?String(i+1).padStart(2,'0')+' ':''}${s.n}</option>`).join('');
 
 function render(){
- const list=[...rows.entries()].map(([id,v])=>({id,...v}));
+ renderTrash();
+ const list=[...rows.entries()].filter(([,v])=>!v.deletedAt).map(([id,v])=>({id,...v}));
  const ql=q.trim().toLowerCase();
  const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
  const t=today();
@@ -254,6 +287,15 @@ function open(id){
 function kindVis(){$('kindrow').hidden=+$('f-stage').value!==5}
 $('f-stage').addEventListener('change',kindVis);
 $('add').onclick=()=>open(null);
+$('trashbtn').onclick=()=>{renderTrash();$('trash').showModal()};
+$('trashclose').onclick=()=>$('trash').close();
+const pgArm=new Set();
+$('trashlist').addEventListener('click',e=>{
+ const r=e.target.closest('[data-rs]');if(r){restore(r.dataset.rs);return}
+ const g=e.target.closest('[data-pg]');if(!g)return;const id=g.dataset.pg;
+ if(!pgArm.has(id)){pgArm.add(id);g.textContent='再按一次確認';setTimeout(()=>{pgArm.delete(id);if(g.isConnected)g.textContent='永久刪除'},3000);return}
+ pgArm.delete(id);purge(id);
+});
 $('cancel').onclick=()=>$('dlg').close();
 let delArm=false;
 $('del').onclick=()=>{
@@ -285,7 +327,7 @@ $('lf').addEventListener('submit',async e=>{
  try{rows=new Map(Object.entries(vault?await open_(vault,cryptoKey):{}))}
  catch{$('gmsg').textContent='資料解不開，可能是密碼換過了。';return}
  $('pw').value='';
- $('gate').hidden=true;$('app').hidden=false;render();
+ $('gate').hidden=true;$('app').hidden=false;purgeOld();render();
  $('status').textContent=vault?'已解鎖。資料只存在這台裝置，記得定期匯出備份。':'這台裝置還沒有資料。可以新增客戶，或匯入其他裝置的備份。';
  importPw=pw;
 });
@@ -326,7 +368,7 @@ function importCSV(text){
   if(!v.name)continue;
   const st=idx.stage!=null?parseInt(r[idx.stage],10):NaN;
   const id=byKey.get(keyOf(v));
-  if(id){const c={...rows.get(id)};for(const k in v)if(v[k])c[k]=v[k];c.updatedAt=Date.now();rows.set(id,c);updated++}
+  if(id){const c={...rows.get(id)};for(const k in v)if(v[k])c[k]=v[k];delete c.deletedAt;c.updatedAt=Date.now();rows.set(id,c);updated++}
   else{const nid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
    rows.set(nid,{...v,stage:st>=0&&st<=6?st:0,createdAt:Date.now(),updatedAt:Date.now(),log:[]});byKey.set(keyOf(v),nid);added++}
  }
