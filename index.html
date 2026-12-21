@@ -43,6 +43,11 @@
   .hub-btn.blue:hover { background: #1d4ed8; }
   .hub-btn.violet { background: #7c3aed; }
   .hub-btn.violet:hover { background: #6d28d9; }
+  .hub-icon.amber { background: #f6ecdc; color: #93621a; }
+  .hub-btn.amber { background: #93621a; }
+  .hub-btn.amber:hover { background: #7a5115; }
+  .hub-card.owner-only { grid-column: 1 / -1; }
+  .hub-card[hidden] { display: none; }
 
   @media (max-width: 640px) {
     header { padding: 16px 20px; }
@@ -95,10 +100,29 @@
         <p>各商品分類試算，產出符合官方範本的建議書。</p>
         <div class="hub-btn violet">開啟建議書系統 ›</div>
       </a>
+
+      <!-- 銷售水線 CRM：只在買樂自己的裝置上顯示（網址加 #owner 開一次就會記住）。
+           真正的保護在 claude.ai 登入：CRM 只有買樂的帳號打得開，客戶資料不在這個公開網站裡。 -->
+      <a class="hub-card owner-only" id="crm-card" href="https://claude.ai/artifact/PQ8YJfHVXstZewHkLwkFps" target="_blank" rel="noopener" hidden>
+        <div class="hub-icon amber">📈</div>
+        <h3>銷售水線 CRM</h3>
+        <p>從認識到成交，一條線。僅限本人登入 Claude 後使用。</p>
+        <div class="hub-btn amber">開啟 CRM ›</div>
+      </a>
     </div>
   </div>
 </div>
 
 </div>
+<script>
+  (function () {
+    var KEY = 'mapleOwnerDevice';
+    try {
+      if (location.hash === '#owner') { localStorage.setItem(KEY, '1'); history.replaceState(null, '', location.pathname); }
+      if (location.hash === '#not-owner') { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname); }
+      if (localStorage.getItem(KEY) === '1') document.getElementById('crm-card').hidden = false;
+    } catch (e) {}
+  })();
+</script>
 </body>
 </html>
