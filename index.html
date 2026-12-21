@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>買樂保險理財</title>
-<link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="auth.css?v=3">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif; color: #0f172a; background: #ffffff; }
@@ -43,17 +43,23 @@
   .hub-btn.blue:hover { background: #1d4ed8; }
   .hub-btn.violet { background: #7c3aed; }
   .hub-btn.violet:hover { background: #6d28d9; }
+  .hub-icon.amber { background: #f6ecdc; color: #93621a; }
+  .hub-btn.amber { background: #93621a; }
+  .hub-btn.amber:hover { background: #7a5115; }
+  .main:has(#crm-card:not([hidden])) { max-width: 1160px; }
+  .hub-grid:has(#crm-card:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hub-card[hidden] { display: none; }
 
   @media (max-width: 640px) {
     header { padding: 16px 20px; }
     .main { padding: 48px 20px 20px; }
     .main h1 { font-size: 24px; }
-    .hub-grid { grid-template-columns: 1fr; }
+    .hub-grid, .hub-grid:has(#crm-card:not([hidden])) { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
-<script src="auth.js"></script>
+<script src="auth.js?v=3"></script>
 <div id="main-content" style="display:none;">
 
 <header>
@@ -95,10 +101,26 @@
         <p>各商品分類試算，產出符合官方範本的建議書。</p>
         <div class="hub-btn violet">開啟建議書系統 ›</div>
       </a>
+
+      <!-- 銷售水線 CRM：只有用本人密碼解鎖才顯示（見 auth.js）。
+           CRM 的客戶資料不在這個公開網站裡：加密後存在本人裝置的瀏覽器，要本人密碼才解得開。 -->
+      <a class="hub-card owner-only" id="crm-card" href="crm.html" hidden>
+        <div class="hub-icon amber">📈</div>
+        <h3>銷售水線 CRM</h3>
+        <p>從認識到成交，一條線。客戶資料加密存在你自己的裝置。</p>
+        <div class="hub-btn amber">開啟 CRM ›</div>
+      </a>
     </div>
   </div>
 </div>
 
 </div>
+<script>
+  // 只有用「本人密碼」解鎖時才顯示 CRM 入口（auth.js 解鎖後會發出 maple-role 事件）
+  window.addEventListener('maple-role', function (e) {
+    document.getElementById('crm-card').hidden = e.detail !== 'owner';
+  });
+  try { localStorage.removeItem('mapleOwnerDevice'); } catch (e) {}
+</script>
 </body>
 </html>

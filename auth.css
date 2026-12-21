@@ -1,4 +1,4 @@
-/* 共用密碼鎖畫面樣式。要改密碼請改 auth.js 裡的 SITE_PASSWORD。 */
+/* 共用密碼鎖畫面樣式。要改密碼請改 auth.js 裡的 SITE_PASSWORD（本人密碼改 OWNER_PASSWORD_SHA256）。 */
 #lock-screen {
   position: fixed; inset: 0; z-index: 999;
   display: flex; align-items: center; justify-content: center;
