@@ -87,7 +87,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
   </div>
 </div>
 <div id="app" hidden>
-<nav class="top"><a href="index.html">← 首頁</a><span id="who"></span><button id="exp">匯出備份</button><label class="imp">匯入備份<input type="file" id="imp" accept=".json,application/json" hidden></label><button id="logout">鎖上</button></nav>
+<nav class="top"><a href="index.html">← 首頁</a><span id="who"></span><button id="exp">匯出備份</button><label class="imp" title="可匯入加密備份 .json，或客戶名單 .csv">匯入<input type="file" id="imp" accept=".json,application/json,.csv,text/csv" hidden></label><button id="logout">鎖上</button></nav>
 <header>
   <div>
     <h1>從認識到成交，<b>一條線</b></h1>
@@ -112,6 +112,7 @@ label input,label select,label textarea{font-size:16px;color:var(--ink);backgrou
       <label>電話<input id="f-phone" inputmode="tel" autocomplete="off"></label>
       <label>來源<input id="f-src" placeholder="轉介、活動、陌開…" autocomplete="off"></label>
     </div>
+    <label>生日<input id="f-bday" placeholder="例：1990-04-26" autocomplete="off"></label>
     <div class="row">
       <label>目前階段<select id="f-stage"></select></label>
       <label>預估金額<input id="f-amt" inputmode="numeric" placeholder="例：300萬" autocomplete="off"></label>
@@ -178,7 +179,7 @@ $('f-stage').innerHTML=S.map((s,i)=>`<option value="${i}">${i<6?String(i+1).padS
 function render(){
  const list=[...rows.entries()].map(([id,v])=>({id,...v}));
  const ql=q.trim().toLowerCase();
- const vis=ql?list.filter(c=>[c.name,c.phone,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
+ const vis=ql?list.filter(c=>[c.name,c.phone,c.bday,c.note,c.next,c.src,c.addr].join(' ').toLowerCase().includes(ql)):list;
  const t=today();
  const cnt=S.map((_,i)=>list.filter(c=>+c.stage===i).length);
  $('flow').innerHTML=S.map((s,i)=>`<div class="fs ${i<5&&!cnt[i]?'empty':''}" data-i="${i}"><small>${s.n}</small><strong>${cnt[i]}</strong></div>`).join('');
@@ -228,7 +229,7 @@ $('board').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll
 $('board').addEventListener('dragover',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();document.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));col.classList.add('over')});
 $('board').addEventListener('drop',e=>{const col=e.target.closest('.col');if(!col||!dragId)return;e.preventDefault();move(dragId,+col.dataset.i)});
 
-const F=['name','phone','src','amt','next','date','addr','note'];
+const F=['name','phone','bday','src','amt','next','date','addr','note'];
 function open(id){
  editing=id;const c=id?rows.get(id):{stage:0};
  $('ft').textContent=id?'編輯客戶':'新增客戶';
@@ -285,8 +286,45 @@ $('exp').onclick=async()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  $('status').textContent='備份已下載（加密檔，要用本人密碼才打得開）。';
 };
+// CSV 客戶名單匯入：第一列是標題，認得中文或英文欄名。同姓名＋電話的客戶會更新，不會重複。
+const COLS={name:['name','姓名','客戶姓名','要保人','被保人','客戶'],phone:['phone','電話','手機','行動電話','聯絡電話','市話'],
+ bday:['bday','生日','出生日期','生日(西元)'],src:['src','來源','客戶來源'],amt:['amt','金額','預估金額','保費','年繳保費'],next:['next','下一步','下一步行動'],
+ date:['date','日期','下次聯絡日'],addr:['addr','地址','通訊地址','住址','戶籍地址'],note:['note','備註','說明'],stage:['stage','階段']};
+function parseCSV(t){
+ t=t.replace(/^\ufeff/,'');const out=[];let row=[],f='',qt=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(qt){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else qt=false}else f+=ch}
+  else if(ch==='"')qt=true;else if(ch===','){row.push(f);f=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))out.push(row);row=[]}
+  else f+=ch}
+ row.push(f);if(row.some(x=>x.trim()))out.push(row);return out;
+}
+function importCSV(text){
+ const [head,...body]=parseCSV(text);if(!head)throw new Error('empty');
+ const idx={};head.forEach((h,i)=>{h=h.trim();for(const [k,al] of Object.entries(COLS))if(idx[k]==null&&al.some(a=>a.toLowerCase()===h.toLowerCase()))idx[k]=i});
+ if(idx.name==null)throw new Error('noname');
+ const keyOf=c=>(c.name||'').trim()+'|'+(c.phone||'').replace(/\D/g,'');
+ const byKey=new Map([...rows].map(([id,c])=>[keyOf(c),id]));
+ let added=0,updated=0;
+ for(const r of body){
+  const v={};for(const k of F)if(idx[k]!=null)v[k]=(r[idx[k]]||'').trim();
+  if(!v.name)continue;
+  const st=idx.stage!=null?parseInt(r[idx.stage],10):NaN;
+  const id=byKey.get(keyOf(v));
+  if(id){const c={...rows.get(id)};for(const k in v)if(v[k])c[k]=v[k];c.updatedAt=Date.now();rows.set(id,c);updated++}
+  else{const nid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+   rows.set(nid,{...v,stage:st>=0&&st<=6?st:0,createdAt:Date.now(),updatedAt:Date.now(),log:[]});byKey.set(keyOf(v),nid);added++}
+ }
+ return {added,updated};
+}
 $('imp').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(/\.csv$/i.test(f.name)||f.type==='text/csv'){
+  try{const {added,updated}=importCSV(await f.text());render();persist();await saving;
+   $('status').textContent=`名單匯入完成：新增 ${added} 位、更新 ${updated} 位客戶。原始 CSV 檔匯入後可以刪掉。`}
+  catch(err){$('status').textContent=err.message==='noname'?'匯入失敗：CSV 第一列要有「姓名」欄。':'匯入失敗：讀不懂這個 CSV 檔。'}
+  return;
+ }
  try{
   const vault=JSON.parse(await f.text());
   const key=await deriveKey(importPw,unb64(vault.salt));
