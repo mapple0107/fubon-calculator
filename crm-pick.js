@@ -89,32 +89,32 @@
   const style = document.createElement('style');
   style.textContent = `
     #crm-pick[hidden], body:has(#view-home.active) #crm-pick { display: none; }
-    #crm-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; padding: 12px 16px;
-      background: #fffaf1; border: 1px solid #ecd9b8; border-radius: 16px; font-size: 15px; color: #1d1d1f; }
+    #crm-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; padding: 14px 20px;
+      background: #fff; border: 0; border-radius: 20px; box-shadow: 0 10px 30px rgba(30,58,138,.06); font-size: 15px; color: #1d1d1f; }
     #crm-pick .who { flex: 1 1 200px; min-width: 0; }
     #crm-pick .who b { font-size: 17px; }
-    #crm-pick .who small { display: block; font-size: 13px; color: #7a6a50; margin-top: 2px; }
+    #crm-pick .who small { display: block; font-size: 13px; color: #6b7484; margin-top: 2px; }
     #crm-pick .who small.warn { color: #b42318; }
-    #crm-pick button, #crm-dlg button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #dcc7a1; background: #fff; color: #6b450f; min-height: 44px; padding: 0 14px; font-weight: 600; }
-    #crm-pick button.pri, #crm-dlg button.pri { background: #93621a; border-color: #93621a; color: #fff; }
+    #crm-pick button, #crm-dlg button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #d9e3f7; background: #f4f7fc; color: #1e3a8a; min-height: 44px; padding: 0 14px; font-weight: 600; }
+    #crm-pick button.pri, #crm-dlg button.pri { background: #2554e0; border-color: #2554e0; color: #fff; }
     #crm-pick .g { display: inline-flex; gap: 6px; }
-    #crm-pick .g button[aria-pressed=true] { background: #93621a; border-color: #93621a; color: #fff; }
+    #crm-pick .g button[aria-pressed=true] { background: #2554e0; border-color: #2554e0; color: #fff; }
     #crm-dlg { margin: auto; border: 0; border-radius: 20px; padding: 22px; width: min(520px, 94vw); max-height: 88vh; color: #1d1d1f; background: #fff; }
     #crm-dlg::backdrop { background: rgba(0,0,0,.45); }
     #crm-dlg h2 { font-size: 21px; margin-bottom: 6px; }
-    #crm-dlg p { font-size: 14px; color: #6b6b70; margin-bottom: 14px; line-height: 1.6; }
+    #crm-dlg p { font-size: 14px; color: #6b7484; margin-bottom: 14px; line-height: 1.6; }
     #crm-dlg p.err { color: #b42318; margin: 10px 0 0; }
     #crm-dlg p.err:empty { display: none; }
     #crm-dlg .line { display: flex; gap: 8px; margin-bottom: 12px; }
-    #crm-dlg input, #crm-dlg select { font: inherit; font-size: 16px; min-height: 44px; border: 1.5px solid #e5e5ea; border-radius: 10px; padding: 0 12px; background: #f9f9fb; color: #1d1d1f; min-width: 0; }
+    #crm-dlg input, #crm-dlg select { font: inherit; font-size: 16px; min-height: 44px; border: 1.5px solid #e3e9f3; border-radius: 10px; padding: 0 12px; background: #f4f7fc; color: #1d1d1f; min-width: 0; }
     #crm-dlg input { flex: 1; }
     #crm-dlg ul { list-style: none; max-height: 50vh; overflow: auto; display: grid; gap: 6px; margin-bottom: 14px; }
-    #crm-dlg li button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 14px; border-color: #ececf0; color: #1d1d1f; }
-    #crm-dlg li button:hover { border-color: #93621a; }
+    #crm-dlg li button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 14px; border-color: #e3e9f3; background: #fff; color: #1d1d1f; }
+    #crm-dlg li button:hover { border-color: #2554e0; }
     #crm-dlg li span { flex: 1; min-width: 0; }
-    #crm-dlg li small { display: block; font-weight: 400; font-size: 13px; color: #6b6b70; }
-    #crm-dlg li i { font-style: normal; font-size: 12px; background: #f5e6cc; color: #6b450f; border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
-    #crm-dlg .none { padding: 20px 0; text-align: center; color: #6b6b70; font-size: 14px; }
+    #crm-dlg li small { display: block; font-weight: 400; font-size: 13px; color: #6b7484; }
+    #crm-dlg li i { font-style: normal; font-size: 12px; background: #eef3fc; color: #1e3a8a; border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
+    #crm-dlg .none { padding: 20px 0; text-align: center; color: #6b7484; font-size: 14px; }
     #crm-dlg .end { display: flex; justify-content: flex-end; }
   `;
   document.head.appendChild(style);
@@ -142,7 +142,7 @@
         ${warn ? `<small class="warn">${warn}</small>` : ''}</div>
       <div class="g" role="group" aria-label="性別">${['女', '男'].map(g =>
         `<button type="button" data-g="${g}" aria-pressed="${picked.gender === g}">${g}</button>`).join('')}</div>
-      <button type="button" class="pri" data-act="open">換客戶</button>
+      <button type="button" data-act="open">換客戶</button>
       <button type="button" data-act="clear">清除</button>`;
   }
 
