@@ -887,6 +887,7 @@
     document.getElementById(id).classList.add('active');
     window.scrollTo(0, 0);
     fitHome();
+    window.dispatchEvent(new CustomEvent('maple-view', { detail: id }));   // crm-pick.js 用來把水線客戶帶入新表單
   }
 
   // 電腦版首頁：依視窗大小等比例放大，填滿畫面但不需捲動
@@ -3564,6 +3565,8 @@
   `).join('');
   fitHome();
 </script>
+<!-- 從銷售水線 CRM 挑客戶帶入（只有本人密碼登入才會出現） -->
+<script src="crm-pick.js?v=1"></script>
 
 </body>
 </html>
