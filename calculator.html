@@ -284,13 +284,14 @@
       <div style="margin-top:12px; overflow-x:auto;">
         <table>
           <thead>
-            <tr><th style="text-align:left;">保單年度</th><th>保險年齡</th><th>保額</th><th>淨危險保額</th><th>當年保險成本</th><th>帳戶價值（年底）</th></tr>
+            <tr><th style="text-align:left;">保單年度</th><th>保險年齡</th><th>保額</th><th>淨危險保額</th><th>當年保險成本</th><th>帳戶價值（年底）</th><th>身故保障（年底）</th></tr>
           </thead>
           <tbody id="uos-projection-table"></tbody>
         </table>
       </div>
       <div style="font-size:11px;color:#aeaeb2;margin-top:6px;line-height:1.5;">
         ＊年度模擬為簡化試算：帳戶價值不假設任何投資報酬，僅逐月扣除保險成本（COI）；
+        身故保障（年底）：甲型為保額與帳戶價值取高者，乙型為保額＋帳戶價值；
         保單年度以今天為起點每滿12個月計一年，與實際保單週年可能有出入。VU15 批註為「是」時，於保險年齡跨入新的最低比率級距時（31、41、51、61、71、91歲），
         保額調整為「帳戶價值 × 新級距比率」（乙型為「比率－1」）與原保額兩者取小（只會調低、不會調高）；乙型於比率降至100%（91歲）時保額歸零。
         批註為「否」時保額維持原始核定數字不變。正式數字請以官方建議書為準。
@@ -406,6 +407,11 @@ const UOS_MULT_HI = [3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0
 const UOS_VU15_THRESHOLD = (age) => age <= 30 ? 1.9 : age <= 40 ? 1.6 : age <= 50 ? 1.4 : age <= 60 ? 1.2 : age <= 70 ? 1.1 : age <= 90 ? 1.02 : 1.0;
 function uosType() { const el = document.getElementById('uosType'); return el && el.value === 'B' ? 'B' : 'A'; }
 function uosNaar(type, faceAmount, accountValue) { return type === 'B' ? faceAmount : Math.max(faceAmount - accountValue, 0); }
+// 年度末身故／完全失能保障（建議書「計算內容」工作表 D 欄）：帳戶價值為 0 時為 0；甲型取高、乙型相加
+function uosDeathBenefit(type, faceAmount, accountValue) {
+  if (accountValue <= 0) return 0;
+  return Math.round(type === 'B' ? faceAmount + accountValue : Math.max(faceAmount, accountValue));
+}
 function uosClampAge(age) { return Math.max(0, Math.min(UOS_COI_MALE.length-1, Math.round(age)||0)); }
 function uosMultRange(age, type) {
   const a = uosClampAge(age);
@@ -537,7 +543,7 @@ function computeUosProjection(effNative, faceAmountInit, startAge, gender, vu15O
       yearCoi += monthlyCoi;
     }
     age += 1;
-    rows.push({ year, age, faceAmount, naar: uosNaar(type, faceAmount, accountValue), yearCoi, accountValue });
+    rows.push({ year, age, faceAmount, naar: uosNaar(type, faceAmount, accountValue), yearCoi, accountValue, deathBenefit: uosDeathBenefit(type, faceAmount, accountValue) });
     if (age >= 110 || accountValue <= 0) break;
   }
   return rows;
@@ -552,7 +558,7 @@ function renderUosProjection(uos, effNative) {
   const rows = computeUosProjection(effNative, uos.faceAmount, uos.age, uos.gender, vu15On, years, uos.type);
   tbody.innerHTML = rows.map(r =>
     `<tr><td style="text-align:left;">${r.year}</td><td>${r.age}</td><td>TWD ${fmt(Math.round(r.faceAmount))}</td>` +
-    `<td>TWD ${fmt(Math.round(r.naar))}</td><td>TWD ${fmt(Math.round(r.yearCoi))}</td><td>TWD ${fmt(Math.round(r.accountValue))}</td></tr>`
+    `<td>TWD ${fmt(Math.round(r.naar))}</td><td>TWD ${fmt(Math.round(r.yearCoi))}</td><td>TWD ${fmt(Math.round(r.accountValue))}</td><td>TWD ${fmt(r.deathBenefit)}</td></tr>`
   ).join('');
 }
 
