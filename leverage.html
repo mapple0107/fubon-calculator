@@ -1409,6 +1409,27 @@ function downloadPolicyPdf(base64) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+// 從銷售水線換客戶或改性別（crm-pick.js）：年齡重算，並收起與舊客戶有關的配息、保單、資產負債表結果
+let policyCustomerName = '';
+let policyCustomerRev = 0;   // 試算途中換了客戶時，用來丟掉舊客戶的回應
+function onCustomerChange(name) {
+  policyCustomerName = name;
+  policyCustomerRev++;
+  updateAgeHint();
+  fundUosFaceAmountEdited = false;   // 保額範圍依年齡而定，換客戶後重新帶入
+  updateFundUosCostInfo();
+  fundResult = null;
+  fundCumulativeByYear = {};
+  document.getElementById('fund-results').classList.remove('show');
+  policyTableRows = [];
+  policyTableRate = 0;
+  policyTableProduct = null;
+  policyNotPlanned = false;
+  document.getElementById('policy-results').classList.remove('show');
+  document.getElementById('policy-error').style.display = 'none';
+  renderSummary();
+}
+
 async function calcPolicy() {
   const errorEl = document.getElementById('policy-error');
   const loadingEl = document.getElementById('policy-loading');
@@ -1454,7 +1475,7 @@ async function calcPolicy() {
   const rate = parseFloat(document.getElementById('fundFxRate').value) || 0;
 
   const payload = {
-    name: '客戶',
+    name: policyCustomerName || '客戶',
     gender: gender,
     birth_year: birth.getFullYear() - 1911,
     birth_month: birth.getMonth() + 1,
@@ -1493,6 +1514,7 @@ async function calcPolicy() {
   }
 
   loadingEl.style.display = 'block';
+  const rev = policyCustomerRev;
   try {
     const resp = await fetch(`${POLICY_API_BASE}/api/${product.apiProduct}/calculate`, {
       method: 'POST',
@@ -1500,9 +1522,11 @@ async function calcPolicy() {
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
+    if (rev !== policyCustomerRev) return;
     if (!resp.ok) throw new Error(data.error || '試算失敗，請確認輸入內容');
     renderPolicyResults(data, product, rate);
   } catch (err) {
+    if (rev !== policyCustomerRev) return;
     errorEl.textContent = '試算失敗：' + err.message + '（若持續發生，可能是後端服務剛啟動需要暖機，請稍後再試一次）';
     errorEl.style.display = 'block';
   } finally {
@@ -1613,5 +1637,14 @@ fetchFundLiveRate();
 updateAgeHint();
 buildPolicyOptions();
 </script>
+<!-- 從銷售水線 CRM 挑客戶帶入（只有本人密碼登入才會出現） -->
+<script>
+window.CRM_PICK_PAGE = {
+  before: '.nav-cards + .mode-tabs',
+  births: ['loanBirthdate', 'fundUosBirthdate'], genders: ['loanGender', 'fundUosGender'],
+  changed: onCustomerChange,
+};
+</script>
+<script src="crm-pick.js?v=3"></script>
 </body>
 </html>

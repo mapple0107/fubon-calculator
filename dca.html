@@ -343,5 +343,10 @@ function calcDca() {
 }
 
 </script>
+<!-- 從銷售水線 CRM 挑客戶帶入（只有本人密碼登入才會出現） -->
+<script>
+window.CRM_PICK_PAGE = { before: '.nav-cards + .card', births: [], genders: [], changed() {} };
+</script>
+<script src="crm-pick.js?v=3"></script>
 </body>
 </html>

@@ -1027,5 +1027,17 @@ onPremiumChange();
 fetchLiveRate();
 calcCompare();
 </script>
+<!-- 從銷售水線 CRM 挑客戶帶入（只有本人密碼登入才會出現） -->
+<script>
+window.CRM_PICK_PAGE = {
+  before: '.nav-cards + .card', births: ['uosBirthdate'], genders: ['uosGender'],
+  changed() {
+    uosFaceAmountEdited = false;   // 保額範圍依年齡而定，換客戶後重新帶入
+    onUosChange();
+    document.getElementById('alloc-results').classList.remove('show');
+  },
+};
+</script>
+<script src="crm-pick.js?v=3"></script>
 </body>
 </html>

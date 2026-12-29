@@ -1,4 +1,8 @@
-// 建議書系統 × 銷售水線 CRM：從水線名單挑客戶，自動帶入姓名、生日、性別。
+// 建議書系統、理財工具 × 銷售水線 CRM：從水線名單挑客戶，自動帶入姓名、生日、性別。
+// - 建議書系統（proposal.html）是預設行為；理財工具各頁在載入本檔之前先設定 window.CRM_PICK_PAGE：
+//     before  名單列要插在哪個元素前面（CSS 選擇器）
+//     births  出生年月日欄位 id（<input type="date">）　genders  性別欄位 id（<select>，選項文字為男／女）
+//     changed(name)  換客戶或改性別後呼叫，用來重算、收起舊客戶的結果；清除客戶時 name 是空字串
 // - 只有用本人密碼解鎖網站（role = owner）才會出現；0988 看不到。
 // - 名單直接讀 crm.html 存在這台裝置瀏覽器裡的加密資料（localStorage mapleCrmVault1），
 //   每次打開都重讀，所以永遠是最新的水線名單。這裡只讀不寫。
@@ -8,6 +12,10 @@
   const VAULT_KEY = 'mapleCrmVault1';
   const STAGES = ['未知', '初訪', '複訪', '理資金', '締結', '已成交', '放置中'];
   const PREFIXES = ['pfa', 'lts', 'ltqt', 'sd'];   // 各試算表單的欄位 id 前綴
+
+  const PAGE = window.CRM_PICK_PAGE || null;       // 理財工具頁的設定；建議書系統沒有
+  const usesBirth = !PAGE || PAGE.births.length > 0;
+  const usesGender = !PAGE || PAGE.genders.length > 0;
 
   let key = null, keySalt = null;   // 解鎖後的金鑰（只在記憶體）
   let clients = [];
@@ -74,7 +82,28 @@
     setField(prefix + '-birth-day', b ? b.d : '');
     setGender(prefix, picked.gender);
   }
+  // 理財工具頁：日期欄位是西元 YYYY-MM-DD，性別是下拉選單。沒有生日就留空，不沿用上一位客戶的
+  function setPageGender() {
+    PAGE.genders.forEach(id => {
+      const opt = [...byId(id).options].find(o => o.textContent.trim() === picked.gender);
+      if (opt) byId(id).value = opt.value;
+    });
+  }
+  function applyToPage() {
+    const b = picked.birth, p2 = n => String(n).padStart(2, '0');
+    const iso = b ? `${b.y + 1911}-${p2(b.m)}-${p2(b.d)}` : '';
+    PAGE.births.forEach(id => { byId(id).value = iso; });
+    setPageGender();
+    PAGE.changed(picked.name);
+  }
+  function resetPage() {
+    PAGE.births.forEach(id => { byId(id).value = byId(id).defaultValue; });
+    PAGE.genders.forEach(id => { const el = byId(id); el.selectedIndex = Math.max(0, [...el.options].findIndex(o => o.defaultSelected)); });
+    PAGE.changed('');
+  }
+
   function applyPicked() {
+    if (PAGE) { applyToPage(); return; }
     PREFIXES.forEach(fillForm);
     // 換人之後，畫面上舊客戶的試算結果與 PDF 下載先收起來，避免拿錯
     document.querySelectorAll('[id$="-result-box"]').forEach(el => { el.style.display = 'none'; });
@@ -122,7 +151,7 @@
   const bar = document.createElement('div');
   bar.id = 'crm-pick';
   bar.hidden = true;
-  byId('view-home').before(bar);
+  (PAGE ? document.querySelector(PAGE.before) : byId('view-home')).before(bar);
 
   const dlg = document.createElement('dialog');
   dlg.id = 'crm-dlg';
@@ -132,16 +161,16 @@
 
   function renderBar() {
     if (!picked) {
-      bar.innerHTML = `<div class="who">銷售水線<small>挑一位客戶，自動帶入姓名和生日</small></div>
+      bar.innerHTML = `<div class="who">銷售水線<small>${usesBirth ? '挑一位客戶，自動帶入姓名和生日' : '挑一位客戶，標示這份試算是為誰做的'}</small></div>
         <button type="button" class="pri" data-act="open">從水線挑客戶</button>`;
       return;
     }
     const b = picked.birth;
-    const warn = [!b && '水線裡沒有可用的生日，請自行填寫', !picked.gender && '水線沒有記錄性別，請先點選'].filter(Boolean).join('；');
+    const warn = [usesBirth && !b && '水線裡沒有可用的生日，請自行填寫', usesGender && !picked.gender && '水線沒有記錄性別，請先點選'].filter(Boolean).join('；');
     bar.innerHTML = `<div class="who"><b>${esc(picked.name)}</b>${b ? `　民國 ${b.y}/${b.m}/${b.d}` : ''}
         ${warn ? `<small class="warn">${warn}</small>` : ''}</div>
-      <div class="g" role="group" aria-label="性別">${['女', '男'].map(g =>
-        `<button type="button" data-g="${g}" aria-pressed="${picked.gender === g}">${g}</button>`).join('')}</div>
+      ${usesGender ? `<div class="g" role="group" aria-label="性別">${['女', '男'].map(g =>
+        `<button type="button" data-g="${g}" aria-pressed="${picked.gender === g}">${g}</button>`).join('')}</div>` : ''}
       <button type="button" data-act="open">換客戶</button>
       <button type="button" data-act="clear">清除</button>`;
   }
@@ -151,12 +180,16 @@
     if (!btn) return;
     if (btn.dataset.g) {
       picked.gender = btn.dataset.g;
-      PREFIXES.forEach(p => setGender(p, picked.gender));
+      if (PAGE) { setPageGender(); PAGE.changed(picked.name); }
+      else PREFIXES.forEach(p => setGender(p, picked.gender));
       renderBar();
     } else if (btn.dataset.act === 'open') openPicker();
     else if (btn.dataset.act === 'clear') {
-      picked = { name: '客戶', birth: null, gender: '女' };   // 回到表單原本的預設值
-      applyPicked();
+      if (PAGE) resetPage();
+      else {
+        picked = { name: '客戶', birth: null, gender: '女' };   // 回到表單原本的預設值
+        applyPicked();
+      }
       picked = null;
       renderBar();
     }
@@ -236,6 +269,14 @@
     const pill = e.target.closest('.radio-group[data-target$="-gender"] .radio-pill');
     if (pill && picked) { picked.gender = pill.dataset.value; renderBar(); }
   });
+
+  if (PAGE) PAGE.genders.forEach(id => byId(id).addEventListener('change', () => {
+    if (!picked) return;
+    picked.gender = byId(id).selectedOptions[0].textContent.trim();
+    setPageGender();
+    PAGE.changed(picked.name);
+    renderBar();
+  }));
 
   // 商品頁每次打開都會重建表單，重建後再帶入一次（proposal.html 的 switchView 會發出 maple-view）
   window.addEventListener('maple-view', e => {
