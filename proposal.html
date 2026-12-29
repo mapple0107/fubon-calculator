@@ -288,9 +288,10 @@
   .pc-note { margin-top: 8px; font-size: 12px; line-height: 1.6; color: #7b8494; }
   .pc-run { margin-top: 16px; width: 100%; padding: 12px; border: none; border-radius: 12px; background: #1e3a8a; color: #fff; font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer; }
   .pc-run:disabled { opacity: .6; cursor: wait; }
-  .pc-agewarn { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #fff6e0; color: #7a5200; font-size: 13.5px; line-height: 1.6; }
-  .pc-agefix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-  .pc-agefix button { padding: 6px 14px; border-radius: 999px; border: 0; background: #1e3a8a; color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .pc-agerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+  .pc-agerow > span { flex: 0 0 130px; font-size: 13px; color: #55607a; }
+  .pc-agerow > span b { margin-right: 6px; color: #1e3a8a; }
+  .pc-agerow .radio-group { flex: 1 1 280px; }
   .pc-err { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fdeeec; color: #b3261e; font-size: 13.5px; }
   .pc-loading { margin-top: 18px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: #5b6475; }
   .pc-loading .cs-spinner { width: 26px; height: 26px; border-width: 3px; border-color: #d6e3fa; border-top-color: #1e3a8a; }
@@ -1102,7 +1103,7 @@
   // ============================================================
   const pfaCompare = {
     selected: null, basis: 'total', value: null, results: null, order: [],
-    scenario: 'most_likely', running: false, rate: null, date: '', clientLabel: '', retire: 65,
+    scenario: 'most_likely', running: false, rate: null, date: '', clientLabel: '', retire: 65, retireBy: {},
     // 利變型商品的增值回饋分享金給付方式（比較預設購買增額繳清，身故保障才會持續增加）
     ulBonus: '購買增額繳清保險金額', ulBonusUsed: null,
     // 年度保單紅利給付方式（hasDividendPayout 的商品：PFU／PFC／PFE／PFI）
@@ -1141,27 +1142,40 @@
     return [{ key: p.apiProduct, p, term: p.paymentTerm, freq: single ? '躉繳' : '年繳', label: single ? '躉繳' : `${p.paymentTerm} 年期` }];
   }
   function pcAllVariants() { return pcProducts().flatMap(pcVariants); }
-  // 開始領取年齡是否為該商品可選的年齡（非退休商品不受限）
-  function pcAgeOk(v, age = pfaCompare.retire) { return !v.p.retireOptions || v.p.retireOptions.includes(age); }
-  // 已勾選、且能用目前領取年齡試算的商品（按鈕上的數量與實際試算都以此為準）
-  function pcRunnable() { return pcAllVariants().filter(v => pfaCompare.selected.has(v.key) && pcAgeOk(v)); }
-  // 勾選的商品中有人沒有目前的領取年齡：說明原因，並提供大家都能選的年齡
-  function pcAgeNotice() {
-    const sel = pcAllVariants().filter(v => pfaCompare.selected.has(v.key));
-    const bad = sel.filter(v => !pcAgeOk(v));
-    if (!bad.length) return '';
+  // 各商品的開始領取年齡：有單獨指定就用指定的；否則用上方統一年齡，
+  // 該商品沒有這個年齡時，改用最接近、且客戶年齡可投保的選項
+  function pcAgeFits(v, ret) {
     const val = id => (document.getElementById(id) || {}).value;
     const y = val('pfa-birth-year'), m = val('pfa-birth-month'), d = val('pfa-birth-day');
     const a = y && m && d ? calcInsuranceAndActualAge(y, m, d, new Date()) : null;
-    const fits = (v, ret) => {
-      const max = v.p.ageMaxRule === 'retire-term' ? ret - v.term : v.p.ageMaxByRetire ? v.p.ageMaxByRetire[ret] : null;
-      return !a || max === null || max === undefined || a.insuranceAge <= max;
-    };
-    const common = pcRetAges().filter(ret => sel.every(v => pcAgeOk(v, ret) && fits(v, ret)));
-    const names = bad.map(v => `${v.p.code}（${v.label}）只能選 ${v.p.retireOptions.join('、')} 歲起領`);
-    return `<div class="pc-agewarn">${names.join('；')}，沒有 ${pfaCompare.retire} 歲，所以不會列入比較。
-      ${common.length ? `<div class="pc-agefix"><span>改用勾選商品都有的年齡：</span>${common.map(ret => `<button type="button" data-age="${ret}">${ret} 歲</button>`).join('')}</div>`
-        : '<div>勾選的商品沒有這位客戶都能選的領取年齡，無法放在一起比較。</div>'}</div>`;
+    const max = v.p.ageMaxRule === 'retire-term' ? ret - v.term : v.p.ageMaxByRetire ? v.p.ageMaxByRetire[ret] : null;
+    return !a || max === null || max === undefined || a.insuranceAge <= max;
+  }
+  function pcRetireOf(v) {
+    const opts = v.p.retireOptions;
+    if (!opts) return undefined;
+    if (opts.includes(pfaCompare.retireBy[v.key])) return pfaCompare.retireBy[v.key];
+    if (opts.includes(pfaCompare.retire)) return pfaCompare.retire;
+    const fit = opts.filter(o => pcAgeFits(v, o));
+    return (fit.length ? fit : opts).reduce((b, o) => Math.abs(o - pfaCompare.retire) < Math.abs(b - pfaCompare.retire) ? o : b);
+  }
+  function pcSelectedVariants() { return pcAllVariants().filter(v => pfaCompare.selected.has(v.key)); }
+  // 已勾選的退休商品各自選領取年齡（只勾一項且與上方年齡相同時不必顯示）
+  function pcAgeRows() {
+    const sel = pcSelectedVariants().filter(v => v.p.retireOptions);
+    if (!sel.length || (sel.length === 1 && pcRetireOf(sel[0]) === pfaCompare.retire)) return '';
+    return `<div class="pc-label">各商品開始領取年齡（可分別選擇）</div>${sel.map(v => `
+      <div class="pc-agerow"><span><b>${v.p.code}</b>${v.label}</span>
+        <div class="radio-group">${v.p.retireOptions.map(o => `<div class="radio-pill ${o === pcRetireOf(v) ? 'active' : ''}" data-key="${v.key}" data-age="${o}">${o} 歲</div>`).join('')}</div>
+      </div>`).join('')}`;
+  }
+  // 上方統一年齡：勾選的商品都是這個年齡時才亮起
+  function pcRetireActive(a) {
+    return a === pfaCompare.retire && pcSelectedVariants().every(v => !v.p.retireOptions || pcRetireOf(v) === a);
+  }
+  function pcRefreshAges() {
+    document.getElementById('pc-ages').innerHTML = pcAgeRows();
+    document.querySelectorAll('#pfa-compare .pc-retire .radio-pill').forEach(x => x.classList.toggle('active', pcRetireActive(Number(x.dataset.age))));
   }
   function pcCurrentKey() {
     const p = pcCurrent();
@@ -1220,20 +1234,20 @@
         <div class="pc-title">比較商品</div>
         <button class="pc-close" onclick="pfaToggleCompare()" aria-label="關閉">✕</button>
       </div>
-      ${retMode ? `<div class="pc-label">開始領取生存保險金年齡</div>
-      <div class="radio-group pc-retire">${pcRetAges().map(a => `<div class="radio-pill ${a === pfaCompare.retire ? 'active' : ''}" data-age="${a}">${a} 歲</div>`).join('')}</div>`
+      ${retMode ? `<div class="pc-label">開始領取生存保險金年齡（套用到全部商品）</div>
+      <div class="radio-group pc-retire">${pcRetAges().map(a => `<div class="radio-pill ${pcRetireActive(a) ? 'active' : ''}" data-age="${a}">${a} 歲</div>`).join('')}</div>`
       : pcProducts().some(p => p.retireOptions) ? `<div class="pc-label">退休規劃商品（PF55~65）開始領取年齡</div>
-      <div class="radio-group pc-retire">${pcRetAges().map(a => `<div class="radio-pill ${a === pfaCompare.retire ? 'active' : ''}" data-age="${a}">${a} 歲</div>`).join('')}</div>` : ''}
+      <div class="radio-group pc-retire">${pcRetAges().map(a => `<div class="radio-pill ${pcRetireActive(a) ? 'active' : ''}" data-age="${a}">${a} 歲</div>`).join('')}</div>` : ''}
       <div class="pc-label">選擇要比較的商品（可複選${retMode ? '' : '，分紅、利變型與退休規劃(PF55~65)可一起比較'}）</div>
       ${pcModules().map(m => `
         <div class="pc-group">${m.icon} ${m.name}</div>
         <div class="pc-chips">
           ${m.products.flatMap(pcVariants).map(v => `
-            <button class="pc-chip ${pfaCompare.selected.has(v.key) && pcAgeOk(v) ? 'on' : ''}" data-key="${v.key}" ${pcAgeOk(v) ? '' : `disabled title="此商品沒有 ${pfaCompare.retire} 歲領取的選項"`}>
+            <button class="pc-chip ${pfaCompare.selected.has(v.key) ? 'on' : ''}" data-key="${v.key}">
               <b>${v.p.code}</b><small>${v.p.shortName || (v.p.fullName || '').slice(0, 4)}・${v.label}</small>
             </button>`).join('')}
         </div>`).join('')}
-      <div id="pc-agenotice">${pcAgeNotice()}</div>
+      <div id="pc-ages">${pcAgeRows()}</div>
       ${!retMode && pcProducts().some(p => p.tableType === 'UL') ? `<div class="pc-label">利變型：增值回饋分享金給付方式</div>
       <div class="radio-group pc-ulbonus">
         ${['購買增額繳清保險金額', '儲存生息'].map(v => `<div class="radio-pill ${pfaCompare.ulBonus === v ? 'active' : ''}" data-v="${v}">${v === '儲存生息' ? '儲存生息' : '購買增額繳清'}</div>`).join('')}
@@ -1256,16 +1270,16 @@
       <div class="pc-note">${isTotal
         ? `總繳保費依各商品繳費年期平均分攤（例：100 萬 → 6 年期每年約 16.7 萬、躉繳一次 100 萬），以 ${pfaRate.date ? pfaRate.date + ' ' : ''}匯率 ${pfaRate.value ?? '—'} 換算美元；總繳保費以折扣後實繳金額計算，保額取實繳總額不低於此金額的最小保額（盡量接近、不會少於輸入金額）。`
         : '各商品使用相同保額（萬美元）試算，保費依各商品費率不同。'}　繳別一律以年繳（躉繳商品為躉繳）比較。</div>
-      <button class="pc-run" id="pc-run" ${pfaCompare.running ? 'disabled' : ''}>${pfaCompare.running ? '比較中…' : `開始比較（${pcRunnable().length} 項商品）`}</button>
+      <button class="pc-run" id="pc-run" ${pfaCompare.running ? 'disabled' : ''}>${pfaCompare.running ? '比較中…' : `開始比較（${pfaCompare.selected.size} 項商品）`}</button>
       <div id="pc-result"></div>
     `;
     panel.querySelectorAll('.pc-chip').forEach(chip => chip.addEventListener('click', () => {
       const key = chip.dataset.key;
       if (pfaCompare.selected.has(key)) pfaCompare.selected.delete(key); else pfaCompare.selected.add(key);
       chip.classList.toggle('on');
-      document.getElementById('pc-agenotice').innerHTML = pcAgeNotice();
+      pcRefreshAges();
       const run = document.getElementById('pc-run');
-      if (!pfaCompare.running) run.textContent = `開始比較（${pcRunnable().length} 項商品）`;
+      if (!pfaCompare.running) run.textContent = `開始比較（${pfaCompare.selected.size} 項商品）`;
     }));
     panel.querySelectorAll('.pc-ulbonus .radio-pill').forEach(pill => pill.addEventListener('click', () => {
       pfaCompare.ulBonus = pill.dataset.v;
@@ -1277,13 +1291,14 @@
     }));
     panel.querySelectorAll('.pc-retire .radio-pill').forEach(pill => pill.addEventListener('click', () => {
       pfaCompare.retire = Number(pill.dataset.age);
+      pfaCompare.retireBy = {};
       pcRenderPanel();
     }));
-    document.getElementById('pc-agenotice').addEventListener('click', e => {
-      const b = e.target.closest('button[data-age]');
-      if (!b) return;
-      pfaCompare.retire = Number(b.dataset.age);
-      pcRenderPanel();
+    document.getElementById('pc-ages').addEventListener('click', e => {
+      const pill = e.target.closest('.radio-pill');
+      if (!pill) return;
+      pfaCompare.retireBy[pill.dataset.key] = Number(pill.dataset.age);
+      pcRefreshAges();
     });
     panel.querySelectorAll('.pc-basis .radio-pill').forEach(pill => pill.addEventListener('click', () => {
       if (pill.dataset.basis === pfaCompare.basis) return;
@@ -1309,9 +1324,14 @@
     if (pfaCompare.basis === 'total' && !(rate > 0)) { out.innerHTML = '<div class="pc-err">尚未取得美元匯率</div>'; return; }
 
     const retMode = pcRetMode();
-    const list = pcRunnable();
-    if (!list.length) { out.innerHTML = `<div class="pc-err">勾選的商品都沒有 ${pfaCompare.retire} 歲領取的選項</div>`; return; }
-    pfaCompare.retMode = retMode; pfaCompare.retireUsed = list.some(v => v.p.retireOptions) ? pfaCompare.retire : null;
+    const list = pcSelectedVariants();
+    // 記下這次比較各商品實際使用的領取年齡（比較途中改選不影響）
+    const retireAges = new Map(list.map(v => [v.key, pcRetireOf(v)]));
+    const retList = list.filter(v => v.p.retireOptions);
+    const sameAge = new Set(retList.map(v => retireAges.get(v.key))).size === 1;
+    pfaCompare.retMode = retMode;
+    pfaCompare.retireUsed = !retList.length ? '' : sameAge ? `${retireAges.get(retList[0].key)} 歲起領`
+      : retList.map(v => `${v.p.code}（${v.label}）${retireAges.get(v.key)} 歲`).join('、') + '起領';
     pfaCompare.ulBonusUsed = list.some(v => v.p.tableType === 'UL') ? pfaCompare.ulBonus : null;
     pfaCompare.divPayoutUsed = list.some(v => v.p.hasDividendPayout) ? pfaCompare.divPayout : null;
     const age = calcInsuranceAndActualAge(y, m, d, new Date());
@@ -1335,7 +1355,7 @@
       const payload = {
         name: val('pfa-name') || '客戶', gender: val('pfa-gender') || '女',
         birth_year: Number(y), birth_month: Number(m), birth_day: Number(d),
-        payment_term: v.term, payment_freq: v.freq, retire_age: p.retireOptions ? pfaCompare.retire : undefined,
+        payment_term: v.term, payment_freq: v.freq, retire_age: retireAges.get(v.key),
         bonus_method: p.tableType === 'UL' ? pfaCompare.ulBonus : undefined,
         dividend_payout_method: p.hasDividendPayout ? pfaCompare.divPayoutUsed : undefined,
         dividend_scenario: '中分紅', relationship: val('pfa-relationship') || '同被保險人',
@@ -1368,7 +1388,7 @@
 
     pfaCompare.running = false;
     runBtn.disabled = false;
-    runBtn.textContent = `重新比較（${pcRunnable().length} 項商品）`;
+    runBtn.textContent = `重新比較（${pfaCompare.selected.size} 項商品）`;
     pcRenderResult();
   }
 
@@ -1478,7 +1498,7 @@
 
     out.innerHTML = `
       <div class="pc-result-head">
-        <div class="pc-client">${csEsc(pfaCompare.clientLabel)}｜${pfaCompare.basis === 'total' ? `總繳保費 ${pfaCompare.value} 萬台幣` : `保額 ${pfaCompare.value} 萬美元`}${pfaCompare.retireUsed ? `｜${pfaCompare.retireUsed} 歲起領` : ''}${pfaCompare.ulBonusUsed ? `｜利變型分享金：${pfaCompare.ulBonusUsed === '儲存生息' ? '儲存生息' : '購買增額繳清'}` : ''}${pfaCompare.divPayoutUsed ? `｜年度紅利：${pfaCompare.divPayoutUsed}` : ''}</div>
+        <div class="pc-client">${csEsc(pfaCompare.clientLabel)}｜${pfaCompare.basis === 'total' ? `總繳保費 ${pfaCompare.value} 萬台幣` : `保額 ${pfaCompare.value} 萬美元`}${pfaCompare.retireUsed ? `｜${pfaCompare.retireUsed}` : ''}${pfaCompare.ulBonusUsed ? `｜利變型分享金：${pfaCompare.ulBonusUsed === '儲存生息' ? '儲存生息' : '購買增額繳清'}` : ''}${pfaCompare.divPayoutUsed ? `｜年度紅利：${pfaCompare.divPayoutUsed}` : ''}</div>
         <button class="pfa-currency-btn ${twd ? 'active' : ''}" id="pc-currency">${twd ? '顯示美元' : `換算新台幣<small>${pfaCompare.date ? pfaCompare.date + ' ' : ''}匯率 ${pfaCompare.rate}</small>`}</button>
       </div>
       <div class="scenario-tabs pc-scen">${scenarios}</div>
