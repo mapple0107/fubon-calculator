@@ -297,6 +297,8 @@
   .pc-loading .cs-spinner { width: 26px; height: 26px; border-width: 3px; border-color: #d6e3fa; border-top-color: #1e3a8a; }
   .pc-result-head { margin-top: 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pc-client { font-size: 13.5px; font-weight: 700; color: #1d2433; }
+  .pc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pc-dl svg { width: 14px; height: 14px; flex: none; }
   .pc-scen { margin-top: 12px; }
   .pc-table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid #e3e9f3; background: #fff; }
   .pc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -1501,7 +1503,10 @@
     out.innerHTML = `
       <div class="pc-result-head">
         <div class="pc-client">${csEsc(pfaCompare.clientLabel)}｜${pfaCompare.basis === 'total' ? `總繳保費 ${pfaCompare.value} 萬台幣` : `保額 ${pfaCompare.value} 萬美元`}${pfaCompare.retireUsed ? `｜${pfaCompare.retireUsed}` : ''}${pfaCompare.ulBonusUsed ? `｜利變型分享金：${pfaCompare.ulBonusUsed === '儲存生息' ? '儲存生息' : '購買增額繳清'}` : ''}${pfaCompare.divPayoutUsed ? `｜年度紅利：${pfaCompare.divPayoutUsed}` : ''}</div>
-        <button class="pfa-currency-btn ${twd ? 'active' : ''}" id="pc-currency">${twd ? '顯示美元' : `換算新台幣<small>${pfaCompare.date ? pfaCompare.date + ' ' : ''}匯率 ${pfaCompare.rate}</small>`}</button>
+        <div class="pc-actions" data-html2canvas-ignore="true">
+          <button class="pfa-currency-btn ${twd ? 'active' : ''}" id="pc-currency">${twd ? '顯示美元' : `換算新台幣<small>${pfaCompare.date ? pfaCompare.date + ' ' : ''}匯率 ${pfaCompare.rate}</small>`}</button>
+          <button class="rc-dl pc-dl" id="pc-dl" title="把比較表下載成圖片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M6 11l6 6 6-6M4 21h16"/></svg><span>下載圖片</span></button>
+        </div>
       </div>
       <div class="scenario-tabs pc-scen">${scenarios}</div>
       ${missing.length ? `<div class="pc-note">${missing.join('、')} 的官方試算表未提供此情境，該欄顯示「—」。</div>` : ''}
@@ -1515,10 +1520,40 @@
     out.querySelectorAll('.pc-scen .scenario-tab').forEach(t => t.addEventListener('click', () => {
       pfaCompare.scenario = t.dataset.key; pcRenderResult();
     }));
+    document.getElementById('pc-dl').addEventListener('click', pcDownloadImage);
     document.getElementById('pc-currency').addEventListener('click', () => {
       pfaTableCurrency = pfaTableCurrency === 'TWD' ? 'USD' : 'TWD';
       pcRenderResult();
       if (pfaCurrentTable) renderPFATable(pfaCurrentTable);
+    });
+  }
+
+  // 下載比較表圖片：依目前的情境與幣別，輸出完整表格（手機上要左右滑的欄位也會包含）
+  function pcDownloadImage() {
+    const btn = document.getElementById('pc-dl');
+    const out = document.getElementById('pc-result');
+    if (!btn || !out) return;
+    const codes = [...new Set([...out.querySelectorAll('.pc-colhead .code')].map(e => e.textContent))];
+    const client = ((pfaCompare.clientLabel || '').split('・')[0] || '客戶');
+    pfaSaveImage({
+      btn, labelEl: btn.querySelector('span'), target: out, title: '商品比較表',
+      filename: `商品比較_${client}_${codes.join('_')}.png`,
+      options: {
+        windowWidth: 1280,
+        onclone: (doc, el) => {
+          el.style.cssText = 'width:680px;padding:20px;box-sizing:border-box;background:#f6f9fe;';
+          const wrap = el.querySelector('.pc-table-wrap');
+          wrap.style.overflow = 'visible';
+          wrap.style.maxWidth = 'none';
+          el.querySelectorAll('.pc-table tr > th:first-child').forEach(th => { th.style.position = 'static'; });
+          // 先以 680px 排版，商品多、表格放不下時再依表格實際寬度加寬
+          const w = Math.max(640, Math.ceil(wrap.querySelector('table').getBoundingClientRect().width) + 2);
+          el.style.width = `${w + 40}px`;
+          el.querySelector('.pc-result-head').style.marginTop = '0';
+          // 圖片裡只留目前選的情境
+          el.querySelectorAll('.pc-scen .scenario-tab:not(.active)').forEach(t => t.remove());
+        },
+      },
     });
   }
 
@@ -2234,37 +2269,23 @@
       document.head.appendChild(s);
     });
   }
-  async function pfaRetCardDownload() {
-    const btn = document.getElementById('rc-dl');
-    const card = document.getElementById('pfa-ret-card');
-    if (!btn || !card) return;
-    const label = btn.textContent;
+  // 共用：把 target 轉成 PNG 並分享／下載。labelEl 是按鈕上顯示進度的文字元素。
+  async function pfaSaveImage({ btn, labelEl, target, title, filename, options }) {
+    const label = labelEl.textContent;
     btn.disabled = true;
-    btn.textContent = '產生圖片中…';
+    labelEl.textContent = '產生圖片中…';
+    const done = () => { btn.disabled = false; labelEl.textContent = label; };
     try {
       const html2canvas = await pfaLoadHtml2canvas();
-      const canvas = await html2canvas(card, {
-        scale: 2,
-        backgroundColor: '#f6f9fe',
-        useCORS: true,
-        onclone: doc => {
-          // 下拉選單換成純文字
-          doc.querySelectorAll('#pfa-ret-card select').forEach(sel => {
-            const b = doc.createElement('b');
-            b.textContent = sel.options[sel.selectedIndex].text;
-            b.style.color = '#1e3a8a';
-            sel.replaceWith(b);
-          });
-        },
-      });
+      const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#f6f9fe', useCORS: true, ...options });
       const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
-      const name = (pfaLastCalc.name || '客戶').replace(/[\\/:*?"<>|]/g, '');
-      const filename = `退休規劃圖卡_${name}_${(pfaCurrentProduct && pfaCurrentProduct.code) || ''}.png`;
+      if (!blob) throw new Error('圖片產生失敗');
+      filename = filename.replace(/[\\/:*?"<>|]/g, '');
       const file = new File([blob], filename, { type: 'image/png' });
       const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
       if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: '退休規劃圖卡' }); btn.disabled = false; btn.textContent = label; return; }
-        catch (e) { if (e && e.name === 'AbortError') { btn.disabled = false; btn.textContent = label; return; } }
+        try { await navigator.share({ files: [file], title }); done(); return; }
+        catch (e) { if (e && e.name === 'AbortError') { done(); return; } }
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2274,14 +2295,33 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-      btn.disabled = false;
-      btn.textContent = label;
+      done();
     } catch (err) {
       btn.disabled = false;
-      btn.textContent = '產生失敗，請再按一次';
+      labelEl.textContent = '產生失敗，請再按一次';
       console.error(err);
-      setTimeout(() => { btn.textContent = label; }, 3000);
+      setTimeout(() => { labelEl.textContent = label; }, 3000);
     }
+  }
+  function pfaRetCardDownload() {
+    const btn = document.getElementById('rc-dl');
+    const card = document.getElementById('pfa-ret-card');
+    if (!btn || !card) return;
+    pfaSaveImage({
+      btn, labelEl: btn, target: card, title: '退休規劃圖卡',
+      filename: `退休規劃圖卡_${pfaLastCalc.name || '客戶'}_${(pfaCurrentProduct && pfaCurrentProduct.code) || ''}.png`,
+      options: {
+        onclone: doc => {
+          // 下拉選單換成純文字
+          doc.querySelectorAll('#pfa-ret-card select').forEach(sel => {
+            const b = doc.createElement('b');
+            b.textContent = sel.options[sel.selectedIndex].text;
+            b.style.color = '#1e3a8a';
+            sel.replaceWith(b);
+          });
+        },
+      },
+    });
   }
 
   function renderPFATable(tableData, key) {
