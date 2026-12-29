@@ -270,7 +270,7 @@
   .pc-group { margin: 12px 0 8px; font-size: 13px; font-weight: 700; color: #4a5568; }
   .pc-group:first-of-type { margin-top: 0; }
   .pc-chip:disabled { opacity: .35; cursor: not-allowed; }
-  .pc-retire, .pc-ulbonus { margin-bottom: 14px; }
+  .pc-retire, .pc-ulbonus, .pc-divpayout { margin-bottom: 14px; }
   .pc-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 104px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid #d9e3f7; background: #fff; cursor: pointer; font-family: inherit; color: #2b3242; transition: all .15s; }
   .pc-chip b { font-size: 15px; font-weight: 800; }
   .pc-chip small { font-size: 11px; color: #7b8494; }
@@ -740,6 +740,10 @@
           fullName: "美滿富外幣分紅終身保險", ageHint: "0～65 歲（依繳費年期而定，繳費期滿後開始領生存金）", faceDefault: 6.2, faceMinWan: 0.5 },
         { code: "FPD", status: "ready", calcType: "PFA", apiProduct: "FPD", tableType: "SURV", termOptions: [3, 6], paymentTerm: 3,
           fullName: "優享紅外幣分紅終身保險", hasScenario: false, ageHint: "0～70 歲（依繳費年期而定）", faceDefault: 10, faceMinWan: 0.5 },
+        // PFU 為終身壽險，沒有生存保險金（noSurvival）；每年領的是年度保單紅利，第 2 保單年度末起
+        { code: "PFU", status: "ready", calcType: "PFA", apiProduct: "PFU", tableType: "SURV", hasDividendPayout: true, noSurvival: true,
+          fullName: "美滿長紅外幣分紅終身壽險", freqOptions: ["躉繳", "年繳", "半年繳", "季繳", "月繳"], mixedSingle: true, paymentTerm: 2,
+          ageMax: { 1: 85, 2: 80 }, ageHint: "躉繳 0～85 歲、2 年期 0～80 歲", faceDefault: 10, faceMinWan: 1 },
       ]
     },
     {
@@ -887,6 +891,7 @@
     document.getElementById(id).classList.add('active');
     window.scrollTo(0, 0);
     fitHome();
+    window.dispatchEvent(new CustomEvent('maple-view', { detail: id }));   // crm-pick.js 用來把水線客戶帶入新表單
   }
 
   // 電腦版首頁：依視窗大小等比例放大，填滿畫面但不需捲動
@@ -1097,6 +1102,8 @@
     scenario: 'most_likely', running: false, rate: null, date: '', clientLabel: '', retire: 65,
     // 利變型商品的增值回饋分享金給付方式（比較預設購買增額繳清，身故保障才會持續增加）
     ulBonus: '購買增額繳清保險金額', ulBonusUsed: null,
+    // 年度保單紅利給付方式（hasDividendPayout 的商品：PFU／PFC／PFE／PFI）
+    divPayout: '儲存生息', divPayoutUsed: null,
   };
   function pcRetMode() { return dv.moduleIndex !== null && pcIsRetModule(MODULES[dv.moduleIndex]); }
   function pcRetAges() { return [...new Set(pcProducts().flatMap(p => p.retireOptions || []))].sort((a, b) => a - b); }
@@ -1156,6 +1163,8 @@
     if (!pfaCompare.selected) pfaCompare.selected = new Set();
     pfaCompare.selected.add(pcCurrentKey());
     if (pcRetMode()) pfaCompare.retire = pfaRetire(pcCurrent()) || pfaCompare.retire;
+    // 紅利給付方式預設沿用目前這筆試算的選擇
+    if (pcCurrent().hasDividendPayout && pfaLastCalc.dividendPayout) pfaCompare.divPayout = pfaLastCalc.dividendPayout;
     // 預設比較基準：目前這筆試算的總繳實繳保費（台幣萬元，取 1 位小數）
     if (pfaLastResult && pfaLastResult.premiums) {
       const pr = pfaLastResult.premiums;
@@ -1204,6 +1213,10 @@
       <div class="radio-group pc-ulbonus">
         ${['購買增額繳清保險金額', '儲存生息'].map(v => `<div class="radio-pill ${pfaCompare.ulBonus === v ? 'active' : ''}" data-v="${v}">${v === '儲存生息' ? '儲存生息' : '購買增額繳清'}</div>`).join('')}
       </div>` : ''}
+      ${!retMode && pcProducts().some(p => p.hasDividendPayout) ? `<div class="pc-label">年度保單紅利給付方式（${pcProducts().filter(p => p.hasDividendPayout).map(p => p.code).join('、')}）</div>
+      <div class="radio-group pc-divpayout">
+        ${['現金給付', '儲存生息'].map(v => `<div class="radio-pill ${pfaCompare.divPayout === v ? 'active' : ''}" data-v="${v}">${v}</div>`).join('')}
+      </div>` : ''}
       <div class="pc-label">比較基準</div>
       <div class="pc-basis">
         <div class="radio-group">
@@ -1230,6 +1243,10 @@
     }));
     panel.querySelectorAll('.pc-ulbonus .radio-pill').forEach(pill => pill.addEventListener('click', () => {
       pfaCompare.ulBonus = pill.dataset.v;
+      pcRenderPanel();
+    }));
+    panel.querySelectorAll('.pc-divpayout .radio-pill').forEach(pill => pill.addEventListener('click', () => {
+      pfaCompare.divPayout = pill.dataset.v;
       pcRenderPanel();
     }));
     panel.querySelectorAll('.pc-retire .radio-pill').forEach(pill => pill.addEventListener('click', () => {
@@ -1265,6 +1282,7 @@
     if (!list.length) { out.innerHTML = `<div class="pc-err">勾選的商品都沒有 ${pfaCompare.retire} 歲領取的選項</div>`; return; }
     pfaCompare.retMode = retMode; pfaCompare.retireUsed = list.some(v => v.p.retireOptions) ? pfaCompare.retire : null;
     pfaCompare.ulBonusUsed = list.some(v => v.p.tableType === 'UL') ? pfaCompare.ulBonus : null;
+    pfaCompare.divPayoutUsed = list.some(v => v.p.hasDividendPayout) ? pfaCompare.divPayout : null;
     const age = calcInsuranceAndActualAge(y, m, d, new Date());
     pfaCompare.clientLabel = `${val('pfa-name') || '客戶'}・${val('pfa-gender')}・保險年齡 ${age ? age.insuranceAge : '—'} 歲`;
     pfaCompare.rate = rate; pfaCompare.date = pfaRate.date;
@@ -1288,6 +1306,7 @@
         birth_year: Number(y), birth_month: Number(m), birth_day: Number(d),
         payment_term: v.term, payment_freq: v.freq, retire_age: p.retireOptions ? pfaCompare.retire : undefined,
         bonus_method: p.tableType === 'UL' ? pfaCompare.ulBonus : undefined,
+        dividend_payout_method: p.hasDividendPayout ? pfaCompare.divPayoutUsed : undefined,
         dividend_scenario: '中分紅', relationship: val('pfa-relationship') || '同被保險人',
         discount: val('pfa-discount') || '無', death_benefit_pct: 0, installment_period: 20, want_pdf: false,
       };
@@ -1330,6 +1349,12 @@
       const v = variants.find(x => x.key === key);
       return v ? { p: v.p, v, d: pfaCompare.results[key] } : null;
     }).filter(c => c && c.d);
+    // 現金給付：官方「解約時可領總金額」只含當年度紅利，另記以前年度已領走的紅利，比較時一併計入
+    const divCash = pfaCompare.divPayoutUsed === '現金給付';
+    if (divCash) cols.filter(c => c.p.hasDividendPayout && c.d.tables).forEach(c => Object.values(c.d.tables).forEach(t => {
+      let sum = 0;
+      t.rows.forEach(r => { r.prior_dividends = sum; sum += r.annual_dividend || 0; });
+    }));
     const isUL = cols.some(c => c.p.tableType === 'UL');
     const isDiv = cols.some(c => c.p.tableType !== 'UL');
     const bonusWord = isUL && isDiv ? '含紅利／增值回饋分享金' : isUL ? '含增值回饋分享金' : '含紅利';
@@ -1349,7 +1374,7 @@
       if (key === 'cash') {
         const c = r.total_cash_value ?? r.cash_value;
         // 退休商品：解約總金額加上已領生存保險金（實際拿回的總額）
-        return c === null || c === undefined ? c : c + (r.cum_survival_total || 0);
+        return c === null || c === undefined ? c : c + (r.cum_survival_total || 0) + (r.prior_dividends || 0);
       }
       if (key === 'death') return r.total_death_benefit ?? r.death_benefit;
       return r[key];
@@ -1422,11 +1447,12 @@
 
     out.innerHTML = `
       <div class="pc-result-head">
-        <div class="pc-client">${csEsc(pfaCompare.clientLabel)}｜${pfaCompare.basis === 'total' ? `總繳保費 ${pfaCompare.value} 萬台幣` : `保額 ${pfaCompare.value} 萬美元`}${pfaCompare.retireUsed ? `｜${pfaCompare.retireUsed} 歲起領` : ''}${pfaCompare.ulBonusUsed ? `｜利變型分享金：${pfaCompare.ulBonusUsed === '儲存生息' ? '儲存生息' : '購買增額繳清'}` : ''}</div>
+        <div class="pc-client">${csEsc(pfaCompare.clientLabel)}｜${pfaCompare.basis === 'total' ? `總繳保費 ${pfaCompare.value} 萬台幣` : `保額 ${pfaCompare.value} 萬美元`}${pfaCompare.retireUsed ? `｜${pfaCompare.retireUsed} 歲起領` : ''}${pfaCompare.ulBonusUsed ? `｜利變型分享金：${pfaCompare.ulBonusUsed === '儲存生息' ? '儲存生息' : '購買增額繳清'}` : ''}${pfaCompare.divPayoutUsed ? `｜年度紅利：${pfaCompare.divPayoutUsed}` : ''}</div>
         <button class="pfa-currency-btn ${twd ? 'active' : ''}" id="pc-currency">${twd ? '顯示美元' : `換算新台幣<small>${pfaCompare.date ? pfaCompare.date + ' ' : ''}匯率 ${pfaCompare.rate}</small>`}</button>
       </div>
       <div class="scenario-tabs pc-scen">${scenarios}</div>
       ${missing.length ? `<div class="pc-note">${missing.join('、')} 的官方試算表未提供此情境，該欄顯示「—」。</div>` : ''}
+      ${pfaCompare.divPayoutUsed ? `<div class="pc-note">${[...new Set(cols.filter(c => c.p.hasDividendPayout).map(c => c.p.code))].join('、')} 的年度保單紅利以「${pfaCompare.divPayoutUsed}」計算。${divCash ? '解約總金額與回本年度已加上以前年度領走的紅利；身故總金額只含當年度紅利，不含以前領走的。' : '紅利留在保單裡生息，已含在解約與身故總金額內。'}</div>` : ''}
       ${ulFixed.length ? `<div class="pc-note">${ulFixed.join('、')} 為利變型商品，沒有分紅情境，一律以目前宣告利率（含增值回饋分享金）計算。</div>` : ''}
       <div class="pc-table-wrap"><table class="pc-table">${head}${body}</table></div>
       <div class="pc-foot">★ 底色標示為該列最佳（以「相對總繳保費」比較；回本年度越早越好）。${isRet ? '退休商品的「解約總金額＋已領生存金」＝年度末解約時可領總金額＋累計已領生存保險金（含紅利），代表解約時實際拿回的總額。' : ''}${isDiv
@@ -1855,9 +1881,9 @@
     { key: 'total_cash_value', fallback: 'cash_value', label: '年度末解約時<br>可領總金額' },
     { key: 'surrender_gain', label: '解約獲利', calc: true },
   ];
-  // 生存金（邊存邊領）商品：PFC/PFE/PFI/PFO/FPD。「生存金」欄依年度保單紅利給付方式顯示不同內容——
+  // 生存金（邊存邊領）商品：PFC/PFE/PFI/PFO/FPD/PFU。「生存金」欄依年度保單紅利給付方式顯示不同內容——
   // 現金給付：當年度生存金再加上同年度領走的年度保單紅利；儲存生息：紅利留在保單裡，只顯示生存金本身。
-  // 解約獲利＝年度末解約可領總金額＋累積已領生存金＋（現金給付時）累積已領年度保單紅利－累計實繳保費。
+  // 解約獲利＝年度末解約可領總金額＋累積已領生存金＋（現金給付時）以前年度已領的年度保單紅利－累計實繳保費。
   const SURV_TABLE_COLUMNS = [
     { key: 'policy_year', label: '保單年度' },
     { key: 'age', label: '保險年齡' },
@@ -2221,9 +2247,10 @@
     const isRet = tType === 'RET';
     const isSurv = tType === 'SURV';
     const survCash = pfaLastCalc.dividendPayout === '現金給付';
+    const noSurv = isSurv && pfaCurrentProduct.noSurvival;   // 沒有生存保險金的商品（PFU）：該欄改列年度保單紅利
     const columns = tType === 'UL' ? UL_TABLE_COLUMNS : isRet ? RET_TABLE_COLUMNS : isSurv ? SURV_TABLE_COLUMNS : PFA_TABLE_COLUMNS;
     const head = '<tr>' + columns.map(c => {
-      const label = c.key === 'survival_display' ? (survCash ? '生存金＋年度保單紅利' : '生存金') : c.label;
+      const label = c.key === 'survival_display' ? (noSurv ? `年度保單紅利<br>${survCash ? '每年領取' : '留存生息'}` : survCash ? '生存金＋年度保單紅利' : '生存金') : c.label;
       return `<th>${label}${c.key === 'policy_year' || c.key === 'age' ? '' : `<br><small>${unit}</small>`}</th>`;
     }).join('') + '</tr>';
     // 生存金商品一律不顯示報酬率／保障比／增值率
@@ -2264,15 +2291,17 @@
       return '<tr>' + columns.map(c => {
         if (c.key === 'policy_year' || c.key === 'age') return `<td>${row[c.key] === null || row[c.key] === undefined ? '—' : Math.round(row[c.key])}</td>`;
         if (c.key === 'survival_display') {
+          if (noSurv) return `<td class="surv">${row.annual_dividend ? money(row.annual_dividend) : ''}</td>`;
           // 現金給付：生存金＋當年度領走的年度保單紅利；儲存生息：紅利留在保單裡，只顯示生存金本身
           const base = row.survival_total ?? row.survival_benefit;
           const v = (base === null || base === undefined) ? null : base + (survCash ? (row.annual_dividend || 0) : 0);
           return `<td class="surv">${v ? money(v) : ''}</td>`;
         }
         if (c.key === 'surrender_gain') {
-          // 解約獲利＝解約可領總金額(含已領生存金)＋（現金給付時）累積已領年度保單紅利－累計實繳保費，尚未獲利（≤0）時留白
+          // 解約獲利＝解約可領總金額(含已領生存金)＋（現金給付時）以前年度已領的年度保單紅利－累計實繳保費，尚未獲利（≤0）時留白
           const cash = cashOf(row);
-          const extra = isSurv && survCash ? survCumDividend : 0;
+          // 官方「解約時可領總金額」在現金給付時已含當年度紅利，只再加上以前年度領走的，避免重複計算
+          const extra = isSurv && survCash ? survCumDividend - (row.annual_dividend || 0) : 0;
           const gain = (cash !== null && cash !== undefined && row.cum_premium) ? cash + extra - row.cum_premium : null;
           return `<td class="gain">${gain !== null && gain > 0 ? money(gain) : ''}</td>`;
         }
@@ -2285,8 +2314,10 @@
     const note = document.getElementById('pfa-ratio-note');
     if (note) {
       const isUL = pfaCurrentProduct && pfaCurrentProduct.tableType === 'UL';
-      note.textContent = isSurv
-        ? `生存保險金自保單生效起每年給付（列在該保單年度，保險年齡為年度初年齡），金額含中分紅紅利增加的部分；${survCash ? '目前選擇「現金給付」，生存金欄位已加總當年度領走的年度保單紅利' : '目前選擇「儲存生息」，年度保單紅利留存在保單裡增值，不計入生存金欄位'}。解約獲利＝年度末解約可領總金額＋累計已領生存保險金${survCash ? '＋累計已領年度保單紅利' : ''}－累計實繳保費（尚未獲利時留白）。`
+      note.textContent = noSurv
+        ? `本商品為終身壽險，沒有生存保險金；每年可領的是年度保單紅利（第 2 保單年度末起，依所選分紅情境估算，非保證）。${survCash ? '目前選擇「現金給付」，紅利每年領走；解約獲利＝年度末解約可領總金額（已含當年度紅利）＋以前年度已領的年度保單紅利－累計實繳保費' : '目前選擇「儲存生息」，紅利留存在保單裡生息，已含在身故／解約可領總金額內；解約獲利＝年度末解約可領總金額－累計實繳保費'}（尚未獲利時留白）。`
+        : isSurv
+        ? `生存保險金自保單生效起每年給付（列在該保單年度，保險年齡為年度初年齡），金額含中分紅紅利增加的部分；${survCash ? '目前選擇「現金給付」，生存金欄位已加總當年度領走的年度保單紅利' : '目前選擇「儲存生息」，年度保單紅利留存在保單裡增值，不計入生存金欄位'}。解約獲利＝年度末解約可領總金額${survCash ? '（已含當年度紅利）' : ''}＋累計已領生存保險金${survCash ? '＋以前年度已領的年度保單紅利' : ''}－累計實繳保費（尚未獲利時留白）。`
         : showRatio
         ? (isRet
           ? '生存保險金於保單週年日（被保險人到達約定年齡起）每年給付，列在該保單年度（保險年齡為年度初年齡），金額含中分紅紅利增加的部分。報酬率、解約獲利以「年度末解約時可領總金額＋累計已領生存保險金」計算（即解約時實際拿回的總金額）；保障比＝身故總金額÷累計實繳保費；領息率＝當年度可領生存保險金（含紅利）÷累計實繳保費，從開始領取的年度起顯示。'
@@ -3564,6 +3595,8 @@
   `).join('');
   fitHome();
 </script>
+<!-- 從銷售水線 CRM 挑客戶帶入（只有本人密碼登入才會出現） -->
+<script src="crm-pick.js?v=2"></script>
 
 </body>
 </html>
