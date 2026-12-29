@@ -542,8 +542,8 @@ function computeUosProjection(effNative, faceAmountInit, startAge, gender, vu15O
       accountValue = Math.max(accountValue - monthlyCoi, 0);
       yearCoi += monthlyCoi;
     }
-    age += 1;
     rows.push({ year, age, faceAmount, naar: uosNaar(type, faceAmount, accountValue), yearCoi, accountValue, deathBenefit: uosDeathBenefit(type, faceAmount, accountValue) });
+    age += 1; // 逐年表顯示該保單年度的保險年齡（第 1 年＝投保年齡，同建議書）
     if (age >= 110 || accountValue <= 0) break;
   }
   return rows;
